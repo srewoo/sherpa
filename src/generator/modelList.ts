@@ -79,9 +79,8 @@ function listing(provider: ByokProvider, apiKey: string): Listing {
     };
   }
   return {
-    // Gemini authenticates by query parameter, not header.
-    url: `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}&pageSize=200`,
-    headers: {},
+    url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+    headers: { "x-goog-api-key": apiKey },
     extract: (json) =>
       ((json as { models?: { name?: string; supportedGenerationMethods?: string[] }[] })?.models ?? [])
         // Embedding models list here too and cannot generate.

@@ -1,11 +1,38 @@
 # Sherpa eval
 
-Measures whether Sherpa answers **real** questions about a **real** help centre.
-This is not the CI suite: `npm test` runs a hashed fixture embedder over twelve
-invented chunks, which regression-tests fusion and refusal logic and tells you
-nothing about answer quality.
+`npm test` checks logic with a stand-in embedder. The runs here use the real
+model on real help centres, which is the only way to learn whether a change
+helps. They need the crawled corpora in this folder.
 
-## Running it
+## The benchmark
+
+```bash
+npm run eval:bench                       # while changing things
+SHERPA_MISSES=1 npm run eval:bench       # and list what it gets wrong
+SHERPA_HELDOUT=1 npm run eval:bench      # final numbers, saved to benchmark-report.txt
+```
+
+`benchmark.jsonl` has three splits:
+
+- `tune`: 121 answerable and 54 unanswerable questions. Every ranking weight and
+  refusal threshold was chosen on these.
+- `heldout`: 62 and 36, written before any result on them was seen. Report these,
+  and do not tune on them. Once they have influenced a decision, write new ones.
+- `codes`: 60 identifiers that occur on exactly one page.
+
+Articles were picked at random and Claude wrote the questions, avoiding the
+pages' own wording. They are harder than most real questions and are not a
+substitute for them: replace them with search logs or tickets when you can. Only
+`tune` had its near-miss articles reviewed for other valid answers, so `heldout`
+ranking scores run a little low.
+
+**Before adding a ranking feature,** add it to `src/eval/variants.ts`. Keep it if
+its MRR interval against `shipped` stays above zero without more false answers.
+
+To add a site, crawl it, export it from **Options → Indexes**, and save the file
+here as `sherpa-corpus-<host>.json`.
+
+## Judging whole answers
 
 1. **Export a corpus.** Options → Indexes → **Export** on the site you want to
    measure. Save it as `eval/corpus.json`. Text only, no vectors — the harness
@@ -23,7 +50,7 @@ nothing about answer quality.
    SHERPA_API_KEY=sk-... npm run eval    # also measures the generated answer
    ```
 
-   Vectors are cached under `.eval-cache/` by content hash, so only new or
+   Vectors are cached under `.eval-cache/` by embedded text, so only new or
    changed chunks are re-embedded on later runs.
 
 ## Reading the report
@@ -33,7 +60,7 @@ different causes and they need different fixes:
 
 | Number | Means | Points at |
 |---|---|---|
-| `hit@k`, `MRR` | Did retrieval find the right article? | chunking, fusion, query expansion |
+| `hit@k`, `MRR` | Did retrieval find the right article? | chunking, fusion |
 | `context coverage` | Did the assembled context contain the required facts? | article assembly, neighbour span, context budget |
 | `answer coverage` | Did the answer keep them? | the model tier, the grounding prompt |
 

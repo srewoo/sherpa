@@ -104,18 +104,15 @@ export interface QueryLogEntry {
    */
   readonly outcome?: "answered" | "refused" | "refined";
   /**
-   * The page the user chose from a refinement chip. A relevance label, produced
-   * by ordinary use and never leaving the machine (retrieval/prior.ts).
+   * The page the user chose from a refinement chip. Kept as a relevance
+   * label for a future benchmark; nothing ranks on it.
    */
   readonly pickedUrl?: string;
   /**
    * The question the pick actually answered.
    *
-   * Load-bearing, and easy to get wrong: `query` on a pick turn is the chip's
-   * *label* — a page title. Learning "Zoom Phone" → the Zoom Phone page teaches
-   * nothing, because a title trivially matches its own page. The label worth
-   * binding to that URL is the question the user originally typed, which is the
-   * wording the next person will use too.
+   * On a pick, `query` is the chip's label, a page title. This is the question
+   * the user originally typed.
    */
   readonly pickedFor?: string;
   readonly feedback?: "up" | "down";

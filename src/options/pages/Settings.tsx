@@ -7,11 +7,10 @@ import { DEFAULT_FLOORS } from "@/retrieval/confidence.js";
 import { storageEstimate, requestPersistent, type StorageEstimate } from "@/storage/quota.js";
 import { deleteEverything } from "@/storage/wipe.js";
 import { PROVIDERS, PROVIDER_MODELS, formatBytes } from "../models.js";
-import { EMBEDDING_MODELS } from "@/embed/models.js";
+import { NanoSetup } from "@/ui/NanoSetup.js";
 import { AUTO_REFRESH_CHOICES } from "@/crawl/autoRefresh.js";
 import { byokIssue } from "@/generator/select.js";
 import { fetchModels } from "@/generator/modelList.js";
-import { DEFAULT_EMBEDDING_MODEL_ID } from "@/embed/embedder.js";
 
 export function Settings(): JSX.Element {
   const [mode, setMode] = useState<"auto" | "byok">("auto");
@@ -19,15 +18,10 @@ export function Settings(): JSX.Element {
   const [model, setModel] = useState<string>(PROVIDER_MODELS.openai[0]!);
   const [apiKey, setApiKey] = useState("");
   const [floors, setFloors] = useState(DEFAULT_FLOORS);
-  const [floorsOverride, setFloorsOverride] = useState(false);
   const [estimate, setEstimate] = useState<StorageEstimate | null>(null);
   const [persisted, setPersisted] = useState(false);
   const [wipeError, setWipeError] = useState("");
-  const [embeddingModel, setEmbeddingModel] = useState<string>(DEFAULT_EMBEDDING_MODEL_ID);
   const [autoRefreshDays, setAutoRefreshDays] = useState<number | null>(null);
-  const [hyde, setHyde] = useState(false);
-  const [rerank, setRerank] = useState(false);
-  const [rewriteQueries, setRewriteQueries] = useState(false);
   /** Models this key can actually use; empty until a key lists successfully. */
   const [fetchedModels, setFetchedModels] = useState<readonly string[]>([]);
   const [modelListError, setModelListError] = useState("");
@@ -57,12 +51,7 @@ export function Settings(): JSX.Element {
       if (s.answer.model) setModel(s.answer.model);
       if (s.answer.apiKey) setApiKey(s.answer.apiKey);
       setFloors(s.floors);
-      setFloorsOverride(s.floorsOverride);
-      setEmbeddingModel(s.embeddingModel);
       setAutoRefreshDays(s.autoRefreshDays);
-      setHyde(s.hyde);
-      setRerank(s.rerank);
-      setRewriteQueries(s.rewriteQueries);
     });
     void storageEstimate().then(setEstimate);
     void navigator.storage?.persisted?.().then(setPersisted);
@@ -186,6 +175,7 @@ export function Settings(): JSX.Element {
               <span className="help" style={{ display: "block", marginTop: 4 }}>Default. No key, nothing leaves your device.</span>
             </span>
           </label>
+          {mode === "auto" && <NanoSetup verbose />}
 
           <label className={mode === "byok" ? "radio-card selected" : "radio-card"}>
             <span className="radio-dot" />
@@ -267,76 +257,12 @@ export function Settings(): JSX.Element {
       </section>
 
       <section className="card">
-        <div className="card-head"><h2>Search model</h2></div>
-        <div className="card-body stack-4">
-          <p className="help">
-            The model that turns pages and questions into vectors. Both run entirely on this device
-            and are already bundled — switching downloads nothing.
-          </p>
-          {EMBEDDING_MODELS.map((m) => (
-            <label key={m.id} className={embeddingModel === m.id ? "radio-card selected" : "radio-card"}>
-              <span className="radio-dot" />
-              <input
-                type="radio"
-                hidden
-                name="embedding-model"
-                checked={embeddingModel === m.id}
-                onChange={() => {
-                  setEmbeddingModel(m.id);
-                  persist({ embeddingModel: m.id });
-                }}
-              />
-              <span className="grow">
-                <span className="row-between">
-                  <strong style={{ fontSize: 14 }}>{m.label}</strong>
-                  <span className="badge badge-neutral">{m.dim}-d · {m.sizeMB} MB</span>
-                </span>
-                <span className="help" style={{ display: "block", marginTop: 4 }}>{m.description}</span>
-              </span>
-            </label>
-          ))}
-          <div className="notice notice-amber">
-            <span>
-              Vectors from different models can't be compared, so changing this means every index
-              has to be rebuilt. Sherpa flags the ones that need it and offers a re-crawl — nothing
-              is deleted until you start one.
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section className="card">
         <div className="card-head"><h2>Answer confidence</h2></div>
         <div className="card-body stack-4">
           <p className="help">
-            Sherpa compares your question to each page and scores the match from 0 to 1. These two
-            numbers decide what it does with that score.
+            For each question Sherpa estimates, from 0 to 1, how likely your indexed pages are to
+            answer it. These two numbers decide what it does with that estimate.
           </p>
-          {/*
-            The important thing on this card, so it comes before the sliders it
-            governs. Every index measures its own thresholds when it finishes
-            crawling, because the right value depends on the documentation, not
-            on Sherpa — one site's confident match is another's near miss.
-          */}
-          <label className="row gap-3" style={{ alignItems: "flex-start", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={floorsOverride}
-              onChange={(e) => {
-                setFloorsOverride(e.target.checked);
-                persist({ floorsOverride: e.target.checked });
-              }}
-            />
-            <span className="grow">
-              <strong style={{ fontSize: 13.5 }}>Use these numbers for every index</strong>
-              <span className="help" style={{ display: "block", marginTop: 2 }}>
-                Off by default. Each index measures its own thresholds against its own pages when
-                the crawl finishes, which fits it far better than one setting can — what counts as
-                a strong match on one documentation site is a near miss on another. Tick this to
-                override every index with the values below.
-              </span>
-            </span>
-          </label>
           <div className="field">
             <div className="label-row">
               <label htmlFor="floor-refuse">Refuse below</label>
@@ -377,78 +303,6 @@ export function Settings(): JSX.Element {
               and {DEFAULT_FLOORS.confident.toFixed(2)}.
             </span>
           </div>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card-head"><h2>Search quality</h2></div>
-        <div className="card-body stack-3">
-          <label className="row gap-3" style={{ alignItems: "flex-start", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={hyde}
-              onChange={(e) => { setHyde(e.target.checked); persist({ hyde: e.target.checked }); }}
-            />
-            <span className="grow">
-              {/*
-                This checkbox is `hyde`, and it was labelled "Rewrite questions
-                before searching" — which is what the *other* checkbox below
-                does. Two settings both claiming to happen "before searching",
-                with the first one's name describing the third one's behaviour,
-                left no way to tell which was which. The label now matches the
-                description underneath it.
-              */}
-              <strong style={{ fontSize: 14 }}>Search using a sketched answer</strong>
-              <span className="help" style={{ display: "block", marginTop: 4 }}>
-                A question and the passage that answers it don't look alike — "how do I set up a
-                two-way roleplay" shares almost no words with an article titled "Practice with
-                avatar". This has the on-device model sketch what an answer would look like and
-                searches with that instead, which finds pages your wording wouldn't.
-                <br />
-                Costs one extra on-device model call per question, so answers start a little later.
-                Off by default because its benefit hasn't been measured on real content yet.
-              </span>
-            </span>
-          </label>
-
-          <label className="row gap-3" style={{ alignItems: "flex-start", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={rerank}
-              onChange={(e) => { setRerank(e.target.checked); persist({ rerank: e.target.checked }); }}
-            />
-            <span className="grow">
-              <strong style={{ fontSize: 14 }}>Re-read the top results before answering</strong>
-              <span className="help" style={{ display: "block", marginTop: 4 }}>
-                Ordinary search compares your question and each page separately, so it can only
-                tell that they're about similar things. This re-reads the best twenty results with
-                the question in hand and asks a sharper question — does this page actually answer
-                it — then reorders them.
-                <br />
-                Needs an extra 23&nbsp;MB model that isn't installed by default; without it this
-                setting does nothing. It also adds a moment before each answer.
-              </span>
-            </span>
-          </label>
-
-          <label className="row gap-3" style={{ alignItems: "flex-start", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={rewriteQueries}
-              onChange={(e) => { setRewriteQueries(e.target.checked); persist({ rewriteQueries: e.target.checked }); }}
-            />
-            <span className="grow">
-              <strong style={{ fontSize: 14 }}>Rewrite the question before searching</strong>
-              <span className="help" style={{ display: "block", marginTop: 4 }}>
-                Has the on-device model turn your question into a cleaner search phrase — useful for
-                short, conversational, or non-English questions. Every rewrite is checked first: if
-                it drops an error code, a quoted label, or an identifier like SAML, or wanders off
-                the subject, it's thrown away and your own words are used instead.
-                <br />
-                Costs one extra on-device model call per question.
-              </span>
-            </span>
-          </label>
         </div>
       </section>
 

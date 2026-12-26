@@ -106,38 +106,6 @@ export function dedupeKey(canonical: string): string {
   return u.toString();
 }
 
-/**
- * True when two URLs sit in the same documentation section — same host, and
- * sharing at least the first two path segments.
- *
- * Backs the page-context boost: a question asked while reading
- * `/support/solutions/articles/asset-hub-x` should favour other Asset Hub
- * pages. Two segments is the useful granularity on help sites, where the first
- * is usually a constant like `/support` or `/docs`.
- */
-export function sameSection(candidate: string, current: string): boolean {
-  let a: URL;
-  let b: URL;
-  try {
-    a = new URL(candidate);
-    b = new URL(current);
-  } catch {
-    return false;
-  }
-  if (a.hostname !== b.hostname) return false;
-
-  const segments = (u: URL): string[] => u.pathname.split("/").filter(Boolean);
-  const left = segments(a);
-  const right = segments(b);
-  if (left.length === 0 || right.length === 0) return false;
-
-  const depth = Math.min(2, left.length, right.length);
-  for (let i = 0; i < depth; i++) {
-    if (left[i] !== right[i]) return false;
-  }
-  return true;
-}
-
 /** True when `candidate` is on the same registrable host as `root`. */
 export function sameHost(candidate: string, root: string): boolean {
   try {

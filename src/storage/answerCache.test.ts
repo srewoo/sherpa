@@ -16,9 +16,6 @@ const freshDb = () => openSherpaDb(`sherpa-answercache-${seq++}`);
 const FINGERPRINT = settingsFingerprint({
   refuseFloor: 0.7,
   confidentFloor: 0.8,
-  rerank: false,
-  hyde: false,
-  rewriteQueries: false,
 });
 
 const BASE: AnswerKeyParts = {
@@ -97,20 +94,9 @@ describe("normaliseQuery", () => {
 
 describe("settingsFingerprint", () => {
   it("separates a moved floor from an unmoved one", () => {
-    const a = settingsFingerprint({ refuseFloor: 0.7, confidentFloor: 0.8, rerank: false, hyde: false, rewriteQueries: false });
-    const b = settingsFingerprint({ refuseFloor: 0.75, confidentFloor: 0.8, rerank: false, hyde: false, rewriteQueries: false });
+    const a = settingsFingerprint({ refuseFloor: 0.7, confidentFloor: 0.8 });
+    const b = settingsFingerprint({ refuseFloor: 0.75, confidentFloor: 0.8 });
     expect(a).not.toBe(b);
-  });
-
-  it("separates each retrieval switch independently", () => {
-    const base = { refuseFloor: 0.7, confidentFloor: 0.8, rerank: false, hyde: false, rewriteQueries: false };
-    const seen = new Set([
-      settingsFingerprint(base),
-      settingsFingerprint({ ...base, rerank: true }),
-      settingsFingerprint({ ...base, hyde: true }),
-      settingsFingerprint({ ...base, rewriteQueries: true }),
-    ]);
-    expect(seen.size).toBe(4);
   });
 });
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IndexMeta } from "@/domain/records.js";
 import { openSherpaDb } from "@/storage/db.js";
 import { indexRepo } from "@/storage/indexRepo.js";
+import { vectorStore } from "@/storage/vectors.js";
 import { chunkStore } from "@/storage/chunks.js";
 import { buildCorpusExport, parseCorpusExport } from "@/storage/corpusExport.js";
 import type { ImportProgress } from "@/offscreen/importCorpusJob.js";
@@ -132,34 +133,16 @@ export function Indexes({
   };
 
   /**
-   * Write the index out for the offline eval (`npm run eval`).
-   *
-   * The corpus the extension queries lives in IndexedDB, which the harness
-   * cannot reach — and rebuilding it in Node would measure a different corpus
-   * from the one users search. This is the bridge. Text only; vectors are
-   * recomputed by whichever model is being tested.
+   * Write the index out, to hand to a colleague or to run the offline eval on.
+   * Vectors go along so importing it does not mean embedding everything again.
    */
-  /**
-   * Set this index's reranking preference.
-   *
-   * "default" clears the field rather than writing `false`, so the index keeps
-   * following the global setting instead of being silently pinned to whatever
-   * that setting happened to be at the moment of the click.
-   */
-  const setRerank = async (row: IndexMeta, choice: string): Promise<void> => {
-    const { rerank: _drop, ...rest } = row;
-    const next: IndexMeta =
-      choice === "default" ? rest : { ...rest, rerank: choice === "on" };
-    await indexRepo.upsert(await openSherpaDb(), next);
-    await refresh();
-  };
-
-  const exportForEval = async (row: IndexMeta): Promise<void> => {
+  const exportIndex = async (row: IndexMeta): Promise<void> => {
     setBusy(row.id);
     try {
       const db = await openSherpaDb();
       const chunks = await chunkStore.listByIndex(db, row.id);
-      const payload = buildCorpusExport(row, chunks, Date.now());
+      const vectors = await vectorStore.load(db, row.id);
+      const payload = buildCorpusExport(row, chunks, Date.now(), vectors);
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(payload)], { type: "application/json" }),
       );
@@ -302,7 +285,6 @@ export function Indexes({
               <th>Size</th>
               <th>Last indexed</th>
               <th>Auto-refresh</th>
-              <th title="Rescore the top results with the cross-encoder. Measured +45 points on one help centre and −30 on another, so it is decided per index.">Rerank</th>
               <th />
             </tr>
           </thead>
@@ -345,25 +327,6 @@ export function Indexes({
                       <span className="meta">{dueIn(due)}</span>
                     )}
                   </td>
-                  {/*
-                    Per index, because it was measured helping and hurting on
-                    the same day. Three states, not two: "Default" defers to
-                    Settings, which is what every existing index does and what a
-                    new one should do until someone has measured this corpus.
-                  */}
-                  <td>
-                    <select
-                      className="select"
-                      style={{ maxWidth: 110 }}
-                      aria-label={`Reranking for ${r.host}`}
-                      value={r.rerank === undefined ? "default" : r.rerank ? "on" : "off"}
-                      onChange={(e) => void setRerank(r, e.target.value)}
-                    >
-                      <option value="default">Default</option>
-                      <option value="on">On</option>
-                      <option value="off">Off</option>
-                    </select>
-                  </td>
                   <td>
                     <div className="row gap-2">
                       {active !== r.id && (
@@ -396,7 +359,7 @@ export function Indexes({
                         type="button"
                         disabled={busy === r.id}
                         title="Write this index out as JSON for the offline eval"
-                        onClick={() => void exportForEval(r)}
+                        onClick={() => void exportIndex(r)}
                       >
                         Export
                       </button>

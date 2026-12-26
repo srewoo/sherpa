@@ -75,7 +75,7 @@ export type Message =
   /**
    * Load the embedder and the index session before anything is asked.
    *
-   * Both are lazy and both are slow — the ONNX weights are 33 MB and a cold
+   * Both are lazy and both are slow — the ONNX weights are 110 MB and a cold
    * session load measures 350–1000 ms at 15k chunks — so the first question of
    * every panel session paid for them while the user watched. Nothing about
    * that work depends on the question, so it can happen the moment the panel
@@ -87,8 +87,6 @@ export type Message =
       readonly requestId: string;
       readonly indexId: string;
       readonly query: string;
-      /** The page the user is reading, for the section boost (PRD 5.7). */
-      readonly currentUrl?: string;
       /**
        * Earlier questions in this conversation, most recent first. Retrieval
        * uses them to resolve a follow-up ("and for admins?") against the turn
@@ -102,7 +100,7 @@ export type Message =
        * describing one.
        */
       readonly focusUrl?: string;
-      /** The question that pick answered, for the learned prior. */
+      /** The question the picked page should answer. */
       readonly pickedFor?: string;
       /**
        * The user's settings, read by the panel and sent with the query.

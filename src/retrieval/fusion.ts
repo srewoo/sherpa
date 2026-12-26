@@ -8,9 +8,8 @@
  * model and produced figures no user could interpret.
  *
  * Instead each retriever's scores are min-max normalised to 0–1 and combined as
- * a weighted mean. The output is a comparable confidence on a fixed scale, so
- * ranking and the refusal decision can share it. This mirrors the
- * normalization-processor OpenSearch runs server-side for hybrid queries.
+ * a weighted mean. That orders results within one query and says nothing across
+ * queries: the best hit is always near 1, so refusal uses cosine instead.
  */
 
 export interface ScoredId {
@@ -24,28 +23,17 @@ export interface RetrieverResults {
   readonly weight: number;
 }
 
-/**
- * Dense similarity carries more signal than lexical overlap on help content,
- * but BM25 is what finds error codes and flag names — the same 0.25/0.75 split
- * OpenSearch's hybrid pipeline is configured with.
- */
-export const DENSE_WEIGHT = 0.75;
-export const SPARSE_WEIGHT = 0.25;
+export interface Weights {
+  readonly dense: number;
+  readonly sparse: number;
+}
 
 /**
- * The expanded sparse query (see expansion.ts) fuses as its own retriever at a
- * deliberately small weight, rather than replacing the sparse list.
- *
- * `Bm25Index.search` dedupes query terms, so an expanded query gives borrowed
- * vocabulary exactly the same weight as the words the user typed — ten added
- * terms outvote a four-word question, and the ranking drifts toward whatever
- * the first pass happened to surface. Measured: replacing the sparse list this
- * way cost 1.5 points of hit@1 on the eval corpus.
- *
- * As a third retriever it can only ever *add* — the original ranking keeps its
- * full weight, and expansion promotes a chunk only when it agrees with it.
+ * Keywords add nothing measurable to the benchmark's questions, so they get a
+ * small say, for product terms the embedder has never seen. Exact codes do not
+ * depend on this; see `withCodes` in retrieve.ts.
  */
-export const EXPANDED_WEIGHT = 0.1;
+export const DEFAULT_WEIGHTS: Weights = { dense: 0.85, sparse: 0.15 };
 
 /**
  * Scale scores to 0–1. A list whose scores are all equal normalises to 1: it
@@ -100,16 +88,4 @@ export function weightedFusion(retrievers: readonly RetrieverResults[]): FusedSc
   return [...accumulated.entries()]
     .map(([id, weighted]) => ({ id, confidence: weighted / totalWeight }))
     .sort((a, b) => b.confidence - a.confidence);
-}
-
-/**
- * Multiply a confidence by a boost, keeping it inside 0–1.
- *
- * Used for the page-context boost (PRD 5.7.7-adjacent): a question asked while
- * reading the Asset Hub docs should favour Asset Hub pages. Applied after
- * normalisation so the boost is a predictable proportion rather than something
- * that depends on the raw score scale.
- */
-export function applyBoost(confidence: number, boost: number): number {
-  return Math.max(0, Math.min(1, confidence * boost));
 }

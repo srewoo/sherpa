@@ -4,8 +4,6 @@
  * hot path of the brute-force scan.
  */
 
-export const EMBED_DIM = 384;
-
 /** Dot product of one row of `a` (from `aOffset`) with vector `b`. */
 export function dot(a: Float32Array, b: Float32Array, aOffset = 0, dim = b.length): number {
   let sum = 0;

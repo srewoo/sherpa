@@ -27,7 +27,7 @@ interface Section {
 const SECTIONS: readonly Section[] = [
   { id: "setup", label: "Set up an index" },
   { id: "indexes", label: "Indexes" },
-  { id: "gap", label: "Gap report" },
+  { id: "gap", label: "Unanswered" },
   { id: "settings", label: "Settings" },
 ];
 

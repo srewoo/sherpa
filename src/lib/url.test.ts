@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canonicalizeUrl, dedupeKey, sameHost, underRoot , sameSection } from "./url.js";
+import { canonicalizeUrl, dedupeKey, sameHost, underRoot } from "./url.js";
 
 describe("canonicalizeUrl", () => {
   it("lowercases the host and drops the fragment", () => {
@@ -60,37 +60,6 @@ describe("scope checks", () => {
       false,
     );
     expect(underRoot("https://x.com/blog", "https://x.com/help")).toBe(false);
-  });
-});
-
-describe("sameSection (page-context boost)", () => {
-  it("matches pages sharing the first two path segments", () => {
-    expect(
-      sameSection(
-        "https://help.acme.test/support/solutions/articles/1",
-        "https://help.acme.test/support/solutions/articles/2",
-      ),
-    ).toBe(true);
-  });
-
-  it("rejects a different section on the same host", () => {
-    expect(
-      sameSection("https://help.acme.test/support/tickets/9", "https://help.acme.test/docs/api/x"),
-    ).toBe(false);
-  });
-
-  it("rejects a different host", () => {
-    expect(sameSection("https://other.test/support/a", "https://help.acme.test/support/a")).toBe(
-      false,
-    );
-  });
-
-  it("is false for a root URL, which would otherwise match everything", () => {
-    expect(sameSection("https://help.acme.test/support/a", "https://help.acme.test/")).toBe(false);
-  });
-
-  it("tolerates unparseable input", () => {
-    expect(sameSection("not a url", "https://help.acme.test/support/a")).toBe(false);
   });
 });
 

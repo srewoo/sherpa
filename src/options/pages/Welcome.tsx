@@ -41,7 +41,7 @@ export function Welcome({ onStart }: { onStart: () => void }): JSX.Element {
         <div className="card-body stack-3">
           <p>
             In your browser's local storage on this computer, and nowhere else. There is no Sherpa
-            server, no account, and no sync. A 2,000-page site is roughly 45 MB.
+            server, no account, and no sync. A 2,000-page site is roughly 70 MB.
           </p>
           <p className="help">
             You can delete any single index, or erase everything Sherpa holds, from{" "}

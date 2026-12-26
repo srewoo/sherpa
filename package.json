@@ -1,12 +1,12 @@
 {
   "name": "sherpa",
   "version": "0.3",
-  "description": "Local-first help-site answer engine \u2014 a Chrome MV3 extension that crawls a documentation site, indexes it in the browser, and answers questions from that index with zero servers.",
+  "description": "Local-first help-site answer engine — a Chrome MV3 extension that crawls a documentation site, indexes it in the browser, and answers questions from that index with zero servers.",
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "node scripts/copy-ort.mjs && vite",
-    "build": "node scripts/copy-ort.mjs && tsc --noEmit && npm run lint:deps && vite build && node scripts/verify-bundle.mjs && node scripts/package.mjs",
+    "dev": "node scripts/copy-ort.mjs && node scripts/fetch-model.mjs && vite",
+    "build": "node scripts/copy-ort.mjs && node scripts/fetch-model.mjs && tsc --noEmit && npm run lint:deps && vite build && node scripts/verify-bundle.mjs && node scripts/package.mjs",
     "fetch:model": "node scripts/fetch-model.mjs",
     "bench": "vitest run --config vitest.bench.config.ts",
     "typecheck": "tsc --noEmit",
@@ -23,7 +23,8 @@
     "eval:sites": "vitest run --config vitest.eval.config.ts src/eval/multiSite.eval.ts",
     "eval:rerank": "vitest run --config vitest.eval.config.ts src/eval/rerankAblation.eval.ts",
     "lint:deps": "depcruise src --config .dependency-cruiser.cjs",
-    "deps:graph": "depcruise src --config .dependency-cruiser.cjs --output-type dot | dot -T svg -o artifacts/deps.svg"
+    "deps:graph": "depcruise src --config .dependency-cruiser.cjs --output-type dot | dot -T svg -o artifacts/deps.svg",
+    "eval:bench": "vitest run --config vitest.eval.config.ts src/eval/benchmark.eval.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.5.0",

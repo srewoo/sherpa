@@ -19,14 +19,14 @@ describe("estimateTokens", () => {
 });
 
 describe("chunkPage", () => {
-  it("prepends the breadcrumb + heading path to embedded text", () => {
+  it("embeds the page title and own heading, and keeps the full path for display", () => {
     const blocks: Block[] = [
       { type: "heading", level: 2, text: "Troubleshooting", anchor: "ts" },
       para("Check the audience URL first."),
     ];
     const [chunk] = chunkPage(blocks, ctx);
     expect(chunk?.headingPath).toBe("Admin > SSO > Troubleshooting");
-    expect(chunk?.text.startsWith("Admin > SSO > Troubleshooting:")).toBe(true);
+    expect(chunk?.text).toBe("SSO Setup > Troubleshooting:\nCheck the audience URL first.");
     expect(chunk?.body).toBe("Check the audience URL first.");
     expect(chunk?.anchor).toBe("ts");
   });
@@ -80,7 +80,7 @@ describe("chunkPage", () => {
     expect(chunkPage(blocks, ctx).length).toBeGreaterThan(1);
   });
 
-  it("never splits an atomic block and keeps it intact", () => {
+  it("keeps an atomic block that fits in one piece", () => {
     const code = "```js\n" + "const x = 1;\n".repeat(60) + "```";
     const blocks: Block[] = [
       para(longProse(80)),
@@ -110,6 +110,30 @@ describe("chunkPage", () => {
     const positions = chunks.map((c) => c.position);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(new Set(positions).size).toBe(positions.length);
+  });
+});
+
+describe("a table, list or code block too big for one chunk", () => {
+  const page = { title: "T", breadcrumb: ["D"] };
+  const row = (i: number): string => `| code-${i} | what error ${i} means and how to fix it |`;
+  const table = ["| Code | Meaning |", "| --- | --- |", ...Array.from({ length: 120 }, (_, i) => row(i))].join("\n");
+
+  it("splits a table between rows and repeats the header on every piece", () => {
+    const drafts = chunkPage([{ type: "table", text: table }], page);
+    expect(drafts.length).toBeGreaterThan(1);
+    for (const d of drafts) {
+      expect(d.body.startsWith("| Code | Meaning |\n| --- | --- |\n| code-")).toBe(true);
+      expect(estimateTokens(d.body)).toBeLessThanOrEqual(DEFAULT_CHUNK_OPTIONS.maxTokens);
+    }
+    const rows = drafts.flatMap((d) => d.body.split("\n").slice(2));
+    expect(rows).toEqual(Array.from({ length: 120 }, (_, i) => row(i)));
+  });
+
+  it("splits a long list between items, losing none", () => {
+    const items = Array.from({ length: 150 }, (_, i) => `${i + 1}. Do the thing numbered ${i + 1}.`);
+    const drafts = chunkPage([{ type: "list", text: items.join("\n") }], page);
+    expect(drafts.length).toBeGreaterThan(1);
+    expect(drafts.flatMap((d) => d.body.split("\n"))).toEqual(items);
   });
 });
 

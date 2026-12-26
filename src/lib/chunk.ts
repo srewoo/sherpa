@@ -3,8 +3,9 @@
  *
  * Invariants this module guarantees:
  *  - boundaries respect H2/H3 — a chunk never straddles a section heading;
- *  - code blocks, tables and lists are atomic — never split across chunks;
- *  - every chunk's embedded text is prefixed with breadcrumb + heading path;
+ *  - code blocks, tables and lists stay whole unless they alone exceed the
+ *    ceiling, and then split only between lines, tables repeating their header;
+ *  - every chunk's embedded text starts with the page title and its own heading;
  *  - a page under `mergeBelow` tokens becomes a single chunk, not a fragment;
  *  - prose flushes carry ~`overlapRatio` of trailing sentences into the next
  *    chunk so procedures aren't severed mid-step.
@@ -67,17 +68,26 @@ function pushHeading(stack: HeadingFrame[], block: Block): void {
 }
 
 /**
- * The breadcrumb + heading path prefixed to every chunk's embedded text
- * (PRD 5.4.4).
+ * What the embedding model reads for one chunk.
  *
- * Consecutive repeats are collapsed, and for good reason: a site whose
- * breadcrumb markup double-counts its crumbs, or whose breadcrumb ends with the
- * same word the first heading starts with, prefixes *every chunk in the index*
- * with the same run of boilerplate — "Help & Support > Help & Support > Help
- * Center Home > Help Center Home > …". Mean-pooled into a 384-dim vector that
- * boilerplate dilutes the content signal and pulls every chunk toward the same
- * point, which flattens the score range and buries the article that actually
- * answers the question.
+ * The title matters most: a section headed "How to export the data" says nothing
+ * about which data, and without the title its vector could not either. Adding it
+ * moved hit@1 on the benchmark's dev questions from 43% to 49%. The rest of the
+ * breadcrumb is left out, because it is the same on hundreds of pages and pulls
+ * all of them together.
+ */
+export function embeddedText(title: string, headingPath: string, body: string): string {
+  const name = title.trim();
+  const heading = headingPath.split(" > ").at(-1)?.trim() ?? "";
+  const parts = heading.toLowerCase() === name.toLowerCase() ? [name] : [name, heading];
+  const prefix = parts.filter(Boolean).join(" > ");
+  return prefix ? `${prefix}:\n${body}` : body;
+}
+
+/**
+ * The breadcrumb + heading path shown on citations and searched by keyword
+ * (PRD 5.4.4). Consecutive repeats are collapsed: some sites' breadcrumb markup
+ * yields every crumb twice.
  */
 function pathString(ctx: PageContext, stack: readonly HeadingFrame[]): string {
   const parts = [...ctx.breadcrumb, ...stack.map((h) => h.text)]
@@ -211,14 +221,45 @@ function packSentences(text: string, target: number): string[] {
   return out;
 }
 
-/** Pre-split any paragraph larger than the target into target-sized pieces. */
-function toUnits(blocks: readonly Block[], target: number): Block[] {
+/**
+ * Split a list, table or code block that is too big for one chunk.
+ *
+ * Kept whole, the embedder reads the first few hundred tokens and drops the
+ * rest, so rows near the end of a long table could not be found at all.
+ */
+function splitLines(block: Block, target: number): Block[] {
+  const lines = block.text.split("\n");
+  // The header row and its `| --- |` rule, without which later rows mean nothing.
+  // Skipped when the header is itself huge: repeating it would leave no room.
+  const hasHeader = block.type === "table" && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[1] ?? "");
+  const headerTokens = estimateTokens(lines.slice(0, 2).join("\n"));
+  const header = hasHeader && headerTokens < target / 4 ? lines.splice(0, 2) : [];
+  const room = target - (header.length > 0 ? headerTokens : 0);
+
+  const pieces: string[][] = [[]];
+  let tokens = 0;
+  for (const line of lines.flatMap((l) => splitLongRun(l, room))) {
+    const cost = estimateTokens(line);
+    if (tokens > 0 && tokens + cost > room) {
+      pieces.push([]);
+      tokens = 0;
+    }
+    pieces[pieces.length - 1]!.push(line);
+    tokens += cost;
+  }
+  return pieces.map((piece) => ({ ...block, text: [...header, ...piece].join("\n") }));
+}
+
+/** Pre-split any block too large for a chunk into target-sized pieces. */
+function toUnits(blocks: readonly Block[], { targetTokens: target, maxTokens }: ChunkOptions): Block[] {
   const units: Block[] = [];
   for (const b of blocks) {
     if (b.type === "paragraph" && estimateTokens(b.text) > target) {
       for (const piece of packSentences(b.text, target)) {
         units.push({ type: "paragraph", text: piece });
       }
+    } else if (ATOMIC.has(b.type) && estimateTokens(b.text) > maxTokens) {
+      units.push(...splitLines(b, target));
     } else {
       units.push(b);
     }
@@ -246,9 +287,8 @@ export function chunkPage(
       return;
     }
     const heading = pathString(ctx, stack);
-    const prefix = heading ? `${heading}:\n` : "";
     drafts.push({
-      text: `${prefix}${body}`,
+      text: embeddedText(ctx.title, heading, body),
       body,
       headingPath: heading,
       anchor: stack[stack.length - 1]?.anchor,
@@ -258,7 +298,7 @@ export function chunkPage(
     bufTokens = carry ? estimateTokens(carry) : 0;
   };
 
-  for (const block of toUnits(blocks, opts.targetTokens)) {
+  for (const block of toUnits(blocks, opts)) {
     if (block.type === "heading") {
       if (bufTokens > 0) flush("");
       pushHeading(stack, block);
@@ -309,11 +349,10 @@ function mergeSmallPage(
   // Prefer the page's breadcrumb + title as the path; fall back to the first
   // chunk's heading path when the page has no breadcrumb.
   const path = [...ctx.breadcrumb, ctx.title].filter(Boolean).join(" > ") || (drafts[0]?.headingPath ?? "");
-  const prefix = path ? `${path}:\n` : "";
 
   return [
     {
-      text: `${prefix}${body}`,
+      text: embeddedText(ctx.title, path, body),
       body,
       headingPath: path,
       anchor: drafts[0]?.anchor,

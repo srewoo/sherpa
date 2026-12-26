@@ -41,9 +41,15 @@ check(
   "manifest: host access must stay per-site and optional (PRD 5.10.3)",
 );
 
-const war = JSON.stringify(manifest.web_accessible_resources ?? []);
-check(war.includes("ort/"), "manifest: the ONNX runtime must be web-accessible");
-check(war.includes("models/"), "manifest: the model weights must be web-accessible");
+const exposed = (manifest.web_accessible_resources ?? []).flatMap((entry) => entry.resources ?? []);
+check(
+  exposed.length === 0,
+  `manifest: nothing may be web-accessible, or any site can detect the extension — found ${exposed.join(", ")}`,
+);
+check(
+  !(manifest.permissions ?? []).includes("tabs"),
+  "manifest: 'tabs' triggers a browsing-history warning and is not needed",
+);
 
 // ------------------------------------------------------------------ assets
 async function exists(path) {
@@ -70,7 +76,7 @@ check(
   "dist/ort: threaded ORT builds cannot run in an extension page; don't ship them",
 );
 
-const modelDir = join(dist, "models", "Xenova", "bge-small-en-v1.5");
+const modelDir = join(dist, "models", "Xenova", "bge-base-en-v1.5");
 check(await exists(join(modelDir, "onnx", "model_quantized.onnx")), "dist/models: model weights missing");
 check(await exists(join(modelDir, "tokenizer.json")), "dist/models: tokenizer missing");
 check(await exists(join(modelDir, "config.json")), "dist/models: config missing");

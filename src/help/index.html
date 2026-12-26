@@ -180,10 +180,10 @@
         <h2>5. Finding documentation gaps</h2>
         <p>
           Every question you ask is recorded on your own machine, along with how well Sherpa could
-          answer it. <strong>Options → Gap report</strong> groups the failures by topic.
+          answer it. <strong>Options → Unanswered</strong> groups the failures by topic.
         </p>
         <figure>
-          <img src="/help/gap-report.png" alt="The content gap report, showing clusters of unanswered questions ranked by how often they were asked." />
+          <img src="/help/gap-report.png" alt="The unanswered questions page, showing topics ranked by how often they were asked." />
           <figcaption>
             Clusters are ranked by how many people hit them and how far the best match fell short —
             so the top of the list is the page most worth writing.
@@ -233,15 +233,13 @@
         <h2>7. Tuning search quality</h2>
         <h3>Answer confidence</h3>
         <p>
-          Each index measures its own confidence thresholds when its crawl finishes, by testing
-          itself against questions no documentation site could answer and seeing how high those
-          score. What counts as a strong match differs between sites, so a single setting cannot fit
-          them all — which is why this is measured per index rather than configured.
+          For each question Sherpa estimates how likely your indexed pages are to answer it, from
+          how close the best passage is and how much of what you asked about it mentions. Below the
+          first threshold it declines; between the two it answers and says the match was weak.
         </p>
         <p>
-          You can still override it: <strong>Settings → Answer confidence → Use these numbers for
-          every index</strong>. Raise the refusal threshold if Sherpa answers things your docs do
-          not cover; lower it if it declines things they do.
+          Change both in <strong>Settings → Answer confidence</strong>. Raise the lower one if Sherpa
+          answers things your docs do not cover; lower it if it declines things they do.
         </p>
         <h3>Better ranking</h3>
         <p>

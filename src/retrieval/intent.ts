@@ -1,10 +1,8 @@
 /**
  * A gate in front of retrieval, for the turns that are not questions.
  *
- * "thanks" currently costs a query embedding, two BM25 passes for
- * pseudo-relevance feedback, a scan of the full vector matrix, possibly a
- * cross-encoder forward pass per candidate, and — with BYOK configured — a
- * network round trip to rewrite it. It then answers out of whatever pages
+ * "thanks" currently would cost a query embedding, a scan of the full vector
+ * matrix and, with BYOK configured, a paid answer. It would then answers out of whatever pages
  * happened to score highest against the word "thanks", which is nothing a user
  * asked for. Echo puts an LLM classifier in this position and routes small talk
  * to a graph with no retrieval in it at all; the routing is the good idea, the

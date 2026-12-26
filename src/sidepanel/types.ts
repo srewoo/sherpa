@@ -4,7 +4,6 @@ import type { AnswerTier } from "@/domain/generator.js";
 import type { RefusalReason } from "@/generator/answerService.js";
 import type { Certainty } from "@/retrieval/confidence.js";
 import type { RefineOption } from "@/retrieval/refine.js";
-import type { Facet } from "@/retrieval/facet.js";
 
 /**
  * Alternatives offered beneath a finished answer.
@@ -17,7 +16,6 @@ import type { Facet } from "@/retrieval/facet.js";
 export interface RefineView {
   readonly options: readonly RefineOption[];
   /** Set when a model could name what the options differ by. */
-  readonly facet?: Facet;
 }
 
 export interface SourceView {
@@ -53,7 +51,7 @@ export type AnswerState =
        *
        * Suppresses the tier line and the source list, because both are
        * provenance claims and there is no provenance to report. Showing
-       * "Extractive · ranked passages, no model" beneath "Hello" would assert a
+       * "Search results" beneath "Hello" would assert a
        * search that never happened.
        */
       readonly conversational?: boolean;
@@ -91,7 +89,7 @@ export interface Turn {
 }
 
 const TIER_LABEL: Record<AnswerTier, string> = {
-  extractive: "Extractive · ranked passages, no model",
+  extractive: "Search results · no answering model",
   nano: "Answered with Chrome built-in model (Gemini Nano) · on-device",
   byok: "Answered with your configured provider",
 };

@@ -4,9 +4,11 @@
  * rather than failing halfway.
  */
 
-/** Rough on-disk cost per page (float32), from the PRD storage budget:
- * ~46 MB for 2,000 pages ≈ 23 KB/page. */
-export const BYTES_PER_PAGE = 23_000;
+/**
+ * Rough on-disk cost per page: about six passages with a 768-dimension float32
+ * vector each, one for the title, and the text itself. ~70 MB for 2,000 pages.
+ */
+export const BYTES_PER_PAGE = 35_000;
 
 export interface StorageEstimate {
   readonly usage: number;

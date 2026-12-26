@@ -6,7 +6,7 @@
  */
 
 import type { AnswerChunk, AnswerGenerator, AnswerRequest, TierAvailability } from "@/domain/generator.js";
-import type { LanguageModelOptions } from "./prompt-api.js";
+import type { LanguageModelOptions, LanguageModelState } from "./prompt-api.js";
 import { buildGroundedPrompt } from "./prompt.js";
 import { NANO_PACK } from "./context.js";
 
@@ -27,38 +27,35 @@ const SESSION_OPTIONS: LanguageModelOptions = {
   expectedOutputs: [{ type: "text", languages: [LANGUAGE] }],
 };
 
+/** Whether Chrome can run the model here, and whether it still has to fetch it. */
+export async function nanoState(): Promise<LanguageModelState> {
+  if (typeof LanguageModel === "undefined") return "unavailable";
+  return LanguageModel.availability(SESSION_OPTIONS);
+}
+
 /**
- * One-shot completion, for uses that aren't answering a question — currently
- * HyDE's hypothetical passage (see retrieval/hyde.ts). Kept separate from the
- * AnswerGenerator interface, which is about grounded answers with citations and
- * would be the wrong shape for this.
+ * Have Chrome download the model. Must be called straight from a click: Chrome
+ * refuses to start the download without one, which is why nothing in the
+ * offscreen document can do this on the user's behalf.
  */
-export async function nanoComplete(prompt: string): Promise<string> {
-  if (typeof LanguageModel === "undefined") throw new Error("Nano unavailable");
-  const session = await LanguageModel.create(SESSION_OPTIONS);
-  try {
-    return await session.prompt(prompt);
-  } finally {
-    session.destroy();
-  }
+export async function downloadNano(onProgress: (fraction: number) => void): Promise<void> {
+  if (typeof LanguageModel === "undefined") throw new Error("This Chrome has no built-in model.");
+  const session = await LanguageModel.create({
+    ...SESSION_OPTIONS,
+    monitor: (target) =>
+      target.addEventListener("downloadprogress", (e) => onProgress((e as ProgressEvent).loaded)),
+  });
+  session.destroy();
 }
 
 export class NanoGenerator implements AnswerGenerator {
   readonly tier = "nano" as const;
   readonly pack = NANO_PACK;
 
-  /** Query understanding runs on the same on-device session answers use. */
-  complete(prompt: string): Promise<string> {
-    return nanoComplete(prompt);
-  }
-
   async availability(): Promise<TierAvailability> {
-    if (typeof LanguageModel === "undefined") {
-      return { tier: this.tier, state: "unavailable", detail: "Prompt API not present" };
-    }
     // Availability is language-dependent, so it's asked with the same options
     // the session will be created with.
-    return { tier: this.tier, state: await LanguageModel.availability(SESSION_OPTIONS) };
+    return { tier: this.tier, state: await nanoState() };
   }
 
   async *answer(req: AnswerRequest): AsyncIterable<AnswerChunk> {

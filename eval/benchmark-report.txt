@@ -1,0 +1,51 @@
+SHERPA BENCHMARK   Xenova/bge-base-en-v1.5   333 questions
+refused: answerable questions declined.  false: unanswerable questions not declined.
+The retrieval tiers alone; an answering model can still decline on top of this.
+
+shipped
+  tune    all                    hit@1  49.6%  hit@3  71.9%  hit@5  78.5%  MRR 0.609  refused  12.4%  false  16.7% (unhedged   7.4%)  p95 42ms
+  tune    help.egain.com         hit@1  55.3%  hit@3  76.3%  hit@5  84.2%  MRR 0.669  refused  15.8%  false  11.1% (unhedged   0.0%)  p95 37ms
+  tune    help.gong.io           hit@1  51.2%  hit@3  74.4%  hit@5  83.7%  MRR 0.631  refused  14.0%  false  22.2% (unhedged  11.1%)  p95 37ms
+  tune    help.mindtickle.com    hit@1  42.5%  hit@3  65.0%  hit@5  67.5%  MRR 0.529  refused   7.5%  false  16.7% (unhedged  11.1%)  p95 51ms
+  codes   all                    hit@1  98.3%  hit@3 100.0%  hit@5 100.0%  MRR 0.989  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 41ms
+  codes   help.egain.com         hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 22ms
+  codes   help.gong.io           hit@1  95.0%  hit@3 100.0%  hit@5 100.0%  MRR 0.967  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 31ms
+  codes   help.mindtickle.com    hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 46ms
+  heldout all                    hit@1  37.1%  hit@3  59.7%  hit@5  62.9%  MRR 0.495  refused  11.3%  false  16.7% (unhedged  11.1%)  p95 40ms
+  heldout help.egain.com         hit@1  35.0%  hit@3  65.0%  hit@5  70.0%  MRR 0.516  refused  15.0%  false  16.7% (unhedged   8.3%)  p95 23ms
+  heldout help.gong.io           hit@1  33.3%  hit@3  52.4%  hit@5  52.4%  MRR 0.451  refused   4.8%  false   8.3% (unhedged   8.3%)  p95 35ms
+  heldout help.mindtickle.com    hit@1  42.9%  hit@3  61.9%  hit@5  66.7%  MRR 0.517  refused  14.3%  false  25.0% (unhedged  16.7%)  p95 41ms
+
+dense-only
+  tune    all                    hit@1  50.4%  hit@3  71.1%  hit@5  76.9%  MRR 0.618  refused  12.4%  false  16.7% (unhedged   7.4%)  p95 42ms
+  tune    help.egain.com         hit@1  60.5%  hit@3  78.9%  hit@5  84.2%  MRR 0.702  refused  15.8%  false  11.1% (unhedged   0.0%)  p95 31ms
+  tune    help.gong.io           hit@1  51.2%  hit@3  72.1%  hit@5  81.4%  MRR 0.636  refused  14.0%  false  22.2% (unhedged  11.1%)  p95 42ms
+  tune    help.mindtickle.com    hit@1  40.0%  hit@3  62.5%  hit@5  65.0%  MRR 0.519  refused   7.5%  false  16.7% (unhedged  11.1%)  p95 43ms
+  tune    MRR vs shipped: 0.009  95% CI [-0.013, 0.032]
+  codes   all                    hit@1  98.3%  hit@3 100.0%  hit@5 100.0%  MRR 0.989  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 35ms
+  codes   help.egain.com         hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 21ms
+  codes   help.gong.io           hit@1  95.0%  hit@3 100.0%  hit@5 100.0%  MRR 0.967  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 31ms
+  codes   help.mindtickle.com    hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 47ms
+  codes   MRR vs shipped: 0.000  95% CI [0.000, 0.000]
+  heldout all                    hit@1  35.5%  hit@3  61.3%  hit@5  64.5%  MRR 0.484  refused  11.3%  false  16.7% (unhedged  11.1%)  p95 36ms
+  heldout help.egain.com         hit@1  35.0%  hit@3  70.0%  hit@5  70.0%  MRR 0.514  refused  15.0%  false  16.7% (unhedged   8.3%)  p95 24ms
+  heldout help.gong.io           hit@1  33.3%  hit@3  52.4%  hit@5  57.1%  MRR 0.453  refused   4.8%  false   8.3% (unhedged   8.3%)  p95 35ms
+  heldout help.mindtickle.com    hit@1  38.1%  hit@3  61.9%  hit@5  66.7%  MRR 0.486  refused  14.3%  false  25.0% (unhedged  16.7%)  p95 42ms
+  heldout MRR vs shipped: -0.011  95% CI [-0.038, 0.007]
+
+sparse-only
+  tune    all                    hit@1  19.0%  hit@3  33.1%  hit@5  41.3%  MRR 0.280  refused  12.4%  false  16.7% (unhedged   7.4%)  p95 37ms
+  tune    help.egain.com         hit@1  18.4%  hit@3  28.9%  hit@5  42.1%  MRR 0.274  refused  15.8%  false  11.1% (unhedged   0.0%)  p95 32ms
+  tune    help.gong.io           hit@1  23.3%  hit@3  39.5%  hit@5  44.2%  MRR 0.330  refused  14.0%  false  22.2% (unhedged  11.1%)  p95 30ms
+  tune    help.mindtickle.com    hit@1  15.0%  hit@3  30.0%  hit@5  37.5%  MRR 0.233  refused   7.5%  false  16.7% (unhedged  11.1%)  p95 42ms
+  tune    MRR vs shipped: -0.329  95% CI [-0.404, -0.254]
+  codes   all                    hit@1  96.7%  hit@3 100.0%  hit@5 100.0%  MRR 0.978  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 33ms
+  codes   help.egain.com         hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 23ms
+  codes   help.gong.io           hit@1  90.0%  hit@3 100.0%  hit@5 100.0%  MRR 0.933  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 31ms
+  codes   help.mindtickle.com    hit@1 100.0%  hit@3 100.0%  hit@5 100.0%  MRR 1.000  refused   0.0%  false   0.0% (unhedged   0.0%)  p95 37ms
+  codes   MRR vs shipped: -0.011  95% CI [-0.033, 0.000]
+  heldout all                    hit@1  24.2%  hit@3  38.7%  hit@5  41.9%  MRR 0.324  refused  11.3%  false  16.7% (unhedged  11.1%)  p95 38ms
+  heldout help.egain.com         hit@1  30.0%  hit@3  50.0%  hit@5  55.0%  MRR 0.408  refused  15.0%  false  16.7% (unhedged   8.3%)  p95 28ms
+  heldout help.gong.io           hit@1  23.8%  hit@3  38.1%  hit@5  38.1%  MRR 0.302  refused   4.8%  false   8.3% (unhedged   8.3%)  p95 35ms
+  heldout help.mindtickle.com    hit@1  19.0%  hit@3  28.6%  hit@5  33.3%  MRR 0.266  refused  14.3%  false  25.0% (unhedged  16.7%)  p95 46ms
+  heldout MRR vs shipped: -0.171  95% CI [-0.265, -0.077]

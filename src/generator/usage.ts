@@ -2,8 +2,7 @@
  * What a BYOK answer cost, in tokens and — where the rate is known — money.
  *
  * BYOK spends the user's own money and reported nothing back. There was no
- * running total, no per-answer figure, and no way to notice that HyDE plus
- * query rewriting plus a 4,096-token answer ceiling had tripled the bill. Echo
+ * running total, no per-answer figure, and no way to notice what a long answer had cost. Echo
  * tracks this server-side in `core/usage.py` and `core/pricing.py`; the same
  * accounting belongs here, for the same reason, minus the server.
  *

@@ -14,24 +14,19 @@ import type { CrawlConfig } from "@/domain/config.js";
 import type { CrawlProgress } from "@/background/messages.js";
 import type { AuthWall } from "@/domain/crawl.js";
 import type { StoredChunk, StoredPage } from "@/domain/records.js";
-import { SCHEMA_VERSION } from "@/domain/records.js";
+import { INDEX_FORMAT, SCHEMA_VERSION } from "@/domain/records.js";
 import type { Robots } from "@/lib/robots.js";
 import type { SherpaDatabase } from "@/storage/db.js";
 import { indexRepo } from "@/storage/indexRepo.js";
 import { pageStore } from "@/storage/pages.js";
 import { chunkStore } from "@/storage/chunks.js";
 import { vectorStore } from "@/storage/vectors.js";
+import { compactIndex } from "@/storage/compact.js";
 import { bm25Store } from "@/storage/bm25Store.js";
 import { metaRepo } from "@/storage/metaRepo.js";
 import { frontier } from "@/crawl/frontier.js";
 import { hasHostPermission } from "@/permissions/host.js";
-import { loadSession } from "@/retrieval/session.js";
-import { retrieve } from "@/retrieval/retrieve.js";
-import {
-  calibrateFloors,
-  PROBE_QUESTIONS,
-  type Calibration,
-} from "@/retrieval/calibrate.js";
+import { invalidateSession } from "@/retrieval/session.js";
 import { runCrawl, type CrawlOutcome } from "@/crawl/engine.js";
 import { discoverSeeds } from "@/crawl/discovery.js";
 import { canonicalizeUrl, underRoot } from "@/lib/url.js";
@@ -47,19 +42,21 @@ import { browserFetch, domLinks, fetchText } from "./browserFetch.js";
 import { log } from "@/lib/log.js";
 
 /**
- * How many of the index's own titles to score when calibrating.
- *
- * Each one is a full retrieval, so this is a crawl-time latency cost paid once.
- * Twenty is enough to tell "the corpus scores well above its noise" from "this
- * corpus barely separates", which is the only judgement the positives inform.
+ * How often a running crawl makes its new pages searchable. Each time costs the
+ * next question a reload of the index, which is only cheap while it is small.
  */
-const CALIBRATION_TITLE_SAMPLES = 20;
+const publishInterval = (pages: number): number => (pages < 200 ? 3_000 : 15_000);
 
 export const USER_AGENT = "SherpaBot (+local-index)";
 
 function titleOf(html: string | null): string {
   const m = html?.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   return m?.[1]?.trim() ?? "";
+}
+
+/** Covers everything that reaches a chunk, so equal hashes mean equal vectors. */
+function hashBlocks(page: ReturnType<typeof extractPage>): string {
+  return fnv1a(JSON.stringify([page.title, page.breadcrumb, page.blocks]));
 }
 
 export type Post = (progress: CrawlProgress) => void;
@@ -87,6 +84,7 @@ export class CrawlController {
   private unchangedThisRun = 0;
   /** Pages actually re-extracted and re-embedded this run. */
   private reindexedThisRun = 0;
+  private publishedAt = 0;
   /** The embedding model this run is using; stamped on the index at the end. */
   private modelId = DEFAULT_EMBEDDING_MODEL_ID;
   /** Per-crawl budget for the SPA render fallback. */
@@ -164,6 +162,7 @@ export class CrawlController {
     this.unchangedThisRun = 0;
     this.reindexedThisRun = 0;
     this.render = new RenderTracker();
+    this.publishedAt = 0;
     this.indexId = `${new URL(config.root).hostname}-${this.clock()}`;
     await indexRepo.upsert(this.db, {
       id: this.indexId,
@@ -175,7 +174,9 @@ export class CrawlController {
       sizeBytes: 0,
       createdAt: this.clock(),
       lastIndexedAt: this.clock(),
+      partial: true,
       schemaVersion: SCHEMA_VERSION,
+      format: INDEX_FORMAT,
       embeddingModel: this.modelId,
       config,
     });
@@ -199,7 +200,8 @@ export class CrawlController {
     // exactly wrong when the *embedding model* changed rather than the pages.
     // It would re-fetch the whole site and re-embed none of it. Escalate to a
     // full rebuild so Refresh can't silently be a no-op.
-    if ((meta.embeddingModel ?? "") !== (await this.resolveModel())) {
+    const outdated = (meta.format ?? 1) < INDEX_FORMAT;
+    if (outdated || (meta.embeddingModel ?? "") !== (await this.resolveModel())) {
       // A model change means re-embedding every page — far too much work to do
       // behind the user's back. Leave it for the Rebuild they'll be prompted
       // for, rather than turning a quiet refresh into a full rebuild.
@@ -223,6 +225,7 @@ export class CrawlController {
     this.unchangedThisRun = 0;
     this.reindexedThisRun = 0;
     this.render = new RenderTracker();
+    this.publishedAt = 0;
     await this.markActive();
     await this.emit("discovering", null);
     await frontier.requeueAll(this.db, indexId);
@@ -244,7 +247,7 @@ export class CrawlController {
     // A re-crawl may carry edited settings — scope, caps, politeness.
     const config = override ?? meta.config;
     await indexRepo.clearContent(this.db, indexId);
-    await indexRepo.upsert(this.db, { ...meta, pageCount: 0, chunkCount: 0, sizeBytes: 0, config });
+    await indexRepo.upsert(this.db, { ...meta, pageCount: 0, chunkCount: 0, sizeBytes: 0, partial: true, format: INDEX_FORMAT, config });
     this.config = config;
     this.indexId = indexId;
     this.incremental = false;
@@ -257,6 +260,7 @@ export class CrawlController {
     this.unchangedThisRun = 0;
     this.reindexedThisRun = 0;
     this.render = new RenderTracker();
+    this.publishedAt = 0;
     await this.markActive();
     await this.seed(config);
     await this.loop();
@@ -381,6 +385,7 @@ export class CrawlController {
         : {}),
       onPage: async (res) => {
         await this.indexPage(indexId, res.finalUrl, res.html ?? "", res.etag, res.lastmod);
+        await this.publish(indexId);
         await this.emit("embedding", res.finalUrl);
       },
       onProgress: () => void this.emit("crawling", null),
@@ -402,6 +407,25 @@ export class CrawlController {
     await this.finalize(outcome);
   }
 
+  /**
+   * Make what is indexed so far searchable, so a first question can be asked
+   * within seconds rather than after the whole site has been fetched.
+   */
+  private async publish(indexId: string): Promise<void> {
+    const now = this.clock();
+    if (this.incremental || now - this.publishedAt < publishInterval(this.reindexedThisRun)) return;
+    const meta = await indexRepo.get(this.db, indexId);
+    if (!meta) return;
+    const [pageCount, chunkCount] = await Promise.all([
+      pageStore.countByIndex(this.db, indexId),
+      chunkStore.countByIndex(this.db, indexId),
+    ]);
+    if (chunkCount === 0) return;
+    this.publishedAt = now;
+    await indexRepo.upsert(this.db, { ...meta, pageCount, chunkCount, embeddingModel: this.modelId });
+    invalidateSession(indexId);
+  }
+
   /** Extract → chunk → embed → persist vectors + chunks for one page. */
   private async indexPage(
     indexId: string,
@@ -420,10 +444,14 @@ export class CrawlController {
     const url = declared && underRoot(declared, this.config?.root ?? fetchedUrl) ? declared : fetchedUrl;
 
     const stored = await pageStore.get(this.db, indexId, url);
+    // A page that needs rendering has only its empty shell here, and the shell's
+    // text stays the same while the article changes. Leave those to the HTML hash.
+    const textHash = needsRender(blocksWordCount(extracted.blocks)) ? undefined : hashBlocks(extracted);
 
     // Incremental: unchanged page keeps its chunks and skips re-embedding (5.6.5).
-    if (this.incremental && stored && !shouldReindex(stored, { etag, lastmod, htmlHash })) {
-      await pageStore.put(this.db, { ...stored, fetchedAt: this.clock() });
+    // The new validators are kept, so the next refresh can be answered by a 304.
+    if (this.incremental && stored && !shouldReindex(stored, { etag, lastmod, htmlHash, ...(textHash ? { textHash } : {}) })) {
+      await pageStore.put(this.db, { ...stored, etag, lastmod, htmlHash, ...(textHash ? { textHash } : {}), fetchedAt: this.clock() });
       return;
     }
 
@@ -458,6 +486,7 @@ export class CrawlController {
       indexId,
       url,
       htmlHash,
+      ...(textHash ? { textHash } : {}),
       etag,
       lastmod,
       title,
@@ -470,7 +499,9 @@ export class CrawlController {
     if (drafts.length === 0) return;
 
     const embedder = await getEmbedder();
-    const flat = await embedder.embed(drafts.map((d) => d.text));
+    const all = await embedder.embed([...drafts.map((d) => d.text), title]);
+    const flat = all.slice(0, drafts.length * embedder.dim);
+    const titleVector = all.slice(drafts.length * embedder.dim);
     const startId = await vectorStore.append(this.db, indexId, flat, embedder.dim);
     const chunks: StoredChunk[] = drafts.map((d, i) => ({
       indexId,
@@ -483,6 +514,7 @@ export class CrawlController {
       position: d.position,
       title,
       contentHash: fnv1a(d.body),
+      ...(i === 0 && title ? { titleVector } : {}),
     }));
     await chunkStore.putBatch(this.db, chunks);
     this.embeddedThisRun += chunks.length;
@@ -501,7 +533,10 @@ export class CrawlController {
 
     if (this.indexId) {
       const indexId = this.indexId;
-      const rebuildSparse = shouldRebuildSparseIndex(this.incremental, this.reindexedThisRun);
+      const reclaimed = await compactIndex(this.db, indexId);
+      if (reclaimed > 0) log.info("vectors_compacted", { reclaimed });
+      const rebuildSparse =
+        reclaimed > 0 || shouldRebuildSparseIndex(this.incremental, this.reindexedThisRun);
 
       // Build the sparse index once, here, instead of per query (PRD 5.5.4) —
       // but not when an incremental pass changed nothing, since the stored
@@ -521,6 +556,8 @@ export class CrawlController {
         );
       }
 
+      invalidateSession(indexId);
+
       const meta = await indexRepo.get(this.db, indexId);
       if (meta) {
         const pageCount = await pageStore.countByIndex(this.db, indexId);
@@ -537,32 +574,6 @@ export class CrawlController {
         // reporting a fresh index of 0 pages.
         const indexedSomething = pageCount > 0;
 
-        /**
-         * Calibrate the refusal floor against the corpus that was just built.
-         *
-         * Terminal states only, and both of them. `done` is the happy path;
-         * `error` still leaves a finished, queryable index — a crawl that
-         * indexed 222 pages before the failure ceiling tripped is an index
-         * people will ask questions of, and leaving it uncalibrated means it
-         * keeps the global floor that cannot refuse anything.
-         *
-         * `paused` and `auth` are excluded because they are resumable: the
-         * corpus is about to change, so a floor measured now describes content
-         * that will not be what gets searched. The next completed run
-         * recalibrates from scratch, so an early measurement is corrected
-         * rather than inherited.
-         *
-         * A failure here costs the calibration, never the crawl — the index
-         * falls back to Settings exactly as every pre-calibration index does.
-         */
-        const floors =
-          indexedSomething && (phase === "done" || phase === "error")
-            ? await this.calibrate(indexId).catch((error) => {
-                log.warn("calibration_failed", { error: String(error) });
-                return undefined;
-              })
-            : undefined;
-
         await indexRepo.upsert(this.db, {
           ...meta,
           pageCount,
@@ -572,7 +583,7 @@ export class CrawlController {
           ...(indexedSomething
             ? { embeddingModel: this.modelId, lastIndexedAt: this.clock() }
             : {}),
-          ...(floors ? { floors } : {}),
+          partial: meta.partial === true && phase === "paused",
         });
       }
 
@@ -593,42 +604,6 @@ export class CrawlController {
       }
     }
     await this.emit(phase, null);
-  }
-
-  /**
-   * Measure where this index's refusal floor belongs (see calibrate.ts).
-   *
-   * Runs the probe questions through the *real* retrieval path rather than
-   * scoring vectors directly, because the floor is compared against what
-   * `retrieve` reports — fusion, article assembly and all. A threshold measured
-   * on a different quantity than the one it gates is not a calibration.
-   *
-   * Positives come from the index's own article titles. They are the docs' own
-   * words and so an optimistic upper bound; `calibrateFloors` treats them only
-   * as a guard against calibrating the index into silence, never as the source
-   * of the floor.
-   */
-  private async calibrate(indexId: string): Promise<Calibration | undefined> {
-    const embedder = await getEmbedder();
-    const session = await loadSession(this.db, indexId);
-    if (session.vectors.count === 0) return undefined;
-
-    const topScore = async (query: string): Promise<number> =>
-      (await retrieve({ db: this.db, indexId, embedder, session }, query)).topScore;
-
-    const negativeScores: number[] = [];
-    for (const probe of PROBE_QUESTIONS) negativeScores.push(await topScore(probe));
-
-    // A spread of titles rather than the first few, which on most help centres
-    // are one navigation section and score alike.
-    const titles = [...new Set([...session.byId.values()].map((c) => c.title).filter(Boolean))];
-    const step = Math.max(1, Math.floor(titles.length / CALIBRATION_TITLE_SAMPLES));
-    const positiveScores: number[] = [];
-    for (let i = 0; i < titles.length && positiveScores.length < CALIBRATION_TITLE_SAMPLES; i += step) {
-      positiveScores.push(await topScore(titles[i]!));
-    }
-
-    return calibrateFloors({ negativeScores, positiveScores }, this.clock());
   }
 
   private async emit(phase: CrawlProgress["phase"], currentUrl: string | null): Promise<void> {

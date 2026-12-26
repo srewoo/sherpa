@@ -44,7 +44,7 @@ function stub(text: string) {
 
 describe("answerQuery", () => {
   it("emits sources, streams deltas, then done when above the floor", async () => {
-    const retrieve = async (): Promise<RetrieveResult> => ({ articles: [hit(0), hit(1)], topScore: 0.8, denseAvailable: true });
+    const retrieve = async (): Promise<RetrieveResult> => ({ articles: [hit(0), hit(1)], topScore: 0.8, confidence: 0.8, denseAvailable: true });
     const events = await drain(answerQuery({ retrieve, generator: gen, floors: { refuse: 0.45, confident: 0.45 } }, "rotate api key"));
     expect(events[0]?.kind).toBe("sources");
     expect(events.some((e) => e.kind === "delta")).toBe(true);
@@ -55,7 +55,7 @@ describe("answerQuery", () => {
   });
 
   it("refuses below the floor without generating", async () => {
-    const retrieve = async (): Promise<RetrieveResult> => ({ articles: [hit(0)], topScore: 0.2, denseAvailable: true });
+    const retrieve = async (): Promise<RetrieveResult> => ({ articles: [hit(0)], topScore: 0.2, confidence: 0.2, denseAvailable: true });
     const events = await drain(answerQuery({ retrieve, generator: gen, floors: { refuse: 0.45, confident: 0.45 } }, "unknown"));
     expect(events[0]?.kind).toBe("refusal");
     expect(events.some((e) => e.kind === "delta")).toBe(false);
@@ -70,7 +70,7 @@ describe("model refusal (regression: 'I don't have that' above six sources)", ()
     const events = await drain(
       answerQuery(
         {
-          retrieve: async () => ({ articles: [hit(1), hit(2)], topScore: 0.7, denseAvailable: true }),
+          retrieve: async () => ({ articles: [hit(1), hit(2)], topScore: 0.7, confidence: 0.7, denseAvailable: true }),
           generator: stub("I don't have that in this index."),
           floors: { refuse: 0.45, confident: 0.45 },
         },
@@ -84,7 +84,7 @@ describe("model refusal (regression: 'I don't have that' above six sources)", ()
     const events = await drain(
       answerQuery(
         {
-          retrieve: async () => ({ articles: [hit(1)], topScore: 0.7, denseAvailable: true }),
+          retrieve: async () => ({ articles: [hit(1)], topScore: 0.7, confidence: 0.7, denseAvailable: true }),
           generator: stub("1. Open Admin.\n2. Click New."),
           floors: { refuse: 0.45, confident: 0.45 },
         },
@@ -100,7 +100,7 @@ describe("model refusal (regression: 'I don't have that' above six sources)", ()
     const events = await drain(
       answerQuery(
         {
-          retrieve: async () => ({ articles: [hit(1)], topScore: 0.7, denseAvailable: true }),
+          retrieve: async () => ({ articles: [hit(1)], topScore: 0.7, confidence: 0.7, denseAvailable: true }),
           generator: stub(long),
           floors: { refuse: 0.45, confident: 0.45 },
         },
@@ -149,7 +149,7 @@ describe("refusal reason", () => {
     const events: AnswerEvent[] = [];
     for await (const e of answerQuery(
       {
-        retrieve: async () => ({ articles: [article(topScore)], topScore, denseAvailable: true }),
+        retrieve: async () => ({ articles: [article(topScore)], topScore, confidence: topScore, denseAvailable: true }),
         generator: {
           tier: "nano",
           pack: { maxArticles: 8, tokenBudget: 100000 },
@@ -186,96 +186,11 @@ describe("refusal reason", () => {
   it("reports the score that was actually reached alongside the reason", async () => {
     const refusal = refusalOf(await run(0.75, REFUSAL_TEXT));
     // A "model-declined" refusal must not carry a score that looks like a miss.
-    expect(refusal!.kind === "refusal" && refusal!.topScore).toBe(0.75);
+    expect(refusal!.kind === "refusal" && refusal!.confidence).toBe(0.75);
   });
 
   it("does not refuse at all when the model answers", async () => {
     expect(refusalOf(await run(0.75, "Here are the steps: 1. Do it."))).toBeUndefined();
-  });
-});
-
-describe("facet does not hold up the turn", () => {
-  const GEN: AnswerGenerator = {
-    tier: "extractive",
-    pack: { maxArticles: 8, tokenBudget: 100000 },
-    availability: async () => ({ tier: "extractive" as const, state: "available" as const }),
-    async *answer() {
-      yield { delta: "text" };
-    },
-  };
-
-  function article(url: string, title: string, similarity: number): RetrievedArticle {
-    return {
-      url,
-      title,
-      headingPath: title,
-      rankScore: similarity,
-      similarity,
-      anchor: undefined,
-      chunks: [],
-      body: "b",
-    };
-  }
-
-  /** Tightly clustered in absolute cosine, so refinements are offered. */
-  const SCATTERED = [
-    article("https://h/a", "Gong dialer", 0.72),
-    article("https://h/b", "Zoom Phone", 0.71),
-    article("https://h/c", "Mobile capture", 0.7),
-  ];
-
-  const baseDeps = {
-    retrieve: async () => ({ articles: SCATTERED, topScore: 0.72, denseAvailable: true }),
-    generator: GEN,
-    floors: { refuse: 0.4, confident: 0.65 },
-  };
-
-  /**
-   * `done` is load-bearing: the panel clears the streaming state, persists the
-   * turn and detaches its listener on it. `byok.ts` has no AbortSignal, so an
-   * unbounded await on a hung provider left a finished answer stuck in
-   * "writing…" forever and leaked the listener.
-   */
-  it("emits done even when the facet call never resolves", async () => {
-    const kinds: string[] = [];
-    for await (const event of answerQuery(
-      { ...baseDeps, facetTimeoutMs: 20, deriveFacet: () => new Promise(() => {}) },
-      "how to record a call?",
-    )) {
-      kinds.push(event.kind);
-    }
-    expect(kinds).toContain("refine");
-    expect(kinds[kinds.length - 1]).toBe("done");
-  });
-
-  /** Timing out costs the nicer question, never the chips. */
-  it("falls back to title chips when the facet times out", async () => {
-    let refine: { options: readonly unknown[]; facet?: unknown } | undefined;
-    for await (const event of answerQuery(
-      { ...baseDeps, facetTimeoutMs: 20, deriveFacet: () => new Promise(() => {}) },
-      "q",
-    )) {
-      if (event.kind === "refine") refine = event;
-    }
-    expect(refine?.options).toHaveLength(3);
-    expect(refine?.facet).toBeUndefined();
-  });
-
-  it("uses the facet when it arrives in time", async () => {
-    let refine: { facet?: { question: string } } | undefined;
-    for await (const event of answerQuery(
-      {
-        ...baseDeps,
-        deriveFacet: async () => ({
-          question: "Which platform?",
-          options: [{ label: "Zoom", url: "https://h/b" }],
-        }),
-      },
-      "q",
-    )) {
-      if (event.kind === "refine") refine = event;
-    }
-    expect(refine?.facet?.question).toBe("Which platform?");
   });
 });
 
@@ -307,7 +222,7 @@ describe("citations match what grounded the answer", () => {
 
   async function sourcesFor(maxArticles: number): Promise<number> {
     const deps = {
-      retrieve: async () => ({ articles: EIGHT, topScore: 0.8, denseAvailable: true }),
+      retrieve: async () => ({ articles: EIGHT, topScore: 0.8, confidence: 0.8, denseAvailable: true }),
       generator: generator(maxArticles),
       floors: { refuse: 0.4, confident: 0.65 },
     };
@@ -340,7 +255,7 @@ describe("citations match what grounded the answer", () => {
       },
     };
     const deps = {
-      retrieve: async () => ({ articles: EIGHT, topScore: 0.8, denseAvailable: true }),
+      retrieve: async () => ({ articles: EIGHT, topScore: 0.8, confidence: 0.8, denseAvailable: true }),
       generator: gen,
       floors: { refuse: 0.4, confident: 0.65 },
     };
@@ -361,7 +276,7 @@ describe("citations match what grounded the answer", () => {
 describe("a high-confidence decline climbs the ladder before refusing", () => {
   const strong = async (): Promise<RetrieveResult> => ({
     articles: [hit(0), hit(1), hit(2)],
-    topScore: 0.86,
+    topScore: 0.86, confidence: 0.86,
     denseAvailable: true,
   });
   const floors = { refuse: 0.7, confident: 0.8 };
@@ -437,7 +352,7 @@ describe("a high-confidence decline climbs the ladder before refusing", () => {
   it("marks a middling decline as not confident, so the copy stays hedged", async () => {
     const middling = async (): Promise<RetrieveResult> => ({
       articles: [hit(0), hit(1), hit(2)],
-      topScore: 0.72,
+      topScore: 0.72, confidence: 0.72,
       denseAvailable: true,
     });
     const empty: AnswerGenerator = {

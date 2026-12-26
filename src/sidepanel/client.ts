@@ -14,16 +14,6 @@ export const hasExtension =
 
 let counter = 0;
 
-/** The page the user is reading, so retrieval can favour its section. */
-async function activeTabUrl(): Promise<string | undefined> {
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    return tab?.url && /^https?:/.test(tab.url) ? tab.url : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Preload the embedder and index session.
  *
@@ -74,7 +64,7 @@ export function askQuery(
    * instead discards that and re-runs the query most likely to scatter again.
    */
   focusUrl?: string,
-  /** The question the pick answered, for the learned prior (prior.ts). */
+  /** The question the pick answered, sent as the question to answer. */
   pickedFor?: string,
 ): AskHandle {
   /**
@@ -145,14 +135,13 @@ export function askQuery(
     .sendMessage({ type: "ensure-offscreen" })
     // The panel reads settings and sends them, rather than letting the
     // offscreen document read for itself — see `query/ask.settings`.
-    .then(() => Promise.all([activeTabUrl(), loadSettings()]))
-    .then(([currentUrl, settings]) =>
+    .then(loadSettings)
+    .then((settings) =>
       chrome.runtime.sendMessage({
         type: "query/ask",
         requestId,
         indexId,
         query,
-        currentUrl,
         recentQuestions,
         focusUrl,
         pickedFor,

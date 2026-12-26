@@ -29,7 +29,7 @@ export interface PageContext {
  * title and content hash (PRD 5.4.5) once the vector index position is known.
  */
 export interface ChunkDraft {
-  /** What gets embedded: breadcrumb + heading path prefix, then body. */
+  /** What gets embedded: page title + own heading, then body. */
   readonly text: string;
   /** The raw body without the prefix — what we show the user. */
   readonly body: string;

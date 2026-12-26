@@ -14,8 +14,8 @@ import { vectorStore, type LoadedVectors } from "@/storage/vectors.js";
 import { chunkStore } from "@/storage/chunks.js";
 import { bm25Store } from "@/storage/bm25Store.js";
 import { FieldedBm25Index } from "./fieldedBm25.js";
+import { productName } from "./productName.js";
 import { resultCache } from "./cache.js";
-import { invalidatePriors } from "./prior.js";
 
 export interface IndexSession {
   readonly indexId: string;
@@ -25,9 +25,19 @@ export interface IndexSession {
   readonly byId: ReadonlyMap<number, StoredChunk>;
   /** page URL → that page's chunks in order, for neighbour expansion (5.7.5). */
   readonly byUrl: ReadonlyMap<string, readonly StoredChunk[]>;
+  /** What this site calls itself, ignored in questions; see productName.ts. */
+  readonly productName?: string;
 }
 
 const cache = new Map<string, Promise<IndexSession>>();
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
 
 async function build(db: SherpaDatabase, indexId: string): Promise<IndexSession> {
   const [vectors, chunks, stored] = await Promise.all([
@@ -59,7 +69,8 @@ async function build(db: SherpaDatabase, indexId: string): Promise<IndexSession>
       })),
     );
 
-  return { indexId, vectors, bm25, byId, byUrl };
+  const name = chunks[0] && productName(hostOf(chunks[0].url));
+  return { indexId, vectors, bm25, byId, byUrl, ...(name ? { productName: name } : {}) };
 }
 
 export function loadSession(db: SherpaDatabase, indexId: string): Promise<IndexSession> {
@@ -79,7 +90,7 @@ export function loadSession(db: SherpaDatabase, indexId: string): Promise<IndexS
  * Drop everything derived from the index — call after a crawl or recrawl
  * mutates it.
  *
- * The result cache and the pick priors are invalidated here rather than at each
+ * The result cache is invalidated here rather than at each
  * call site on purpose. There are three of those today and there will be more,
  * and a cache that survives the data it was derived from serves confidently
  * wrong results — the failure mode with no error message. One function that
@@ -92,5 +103,4 @@ export function invalidateSession(indexId?: string): void {
   if (indexId === undefined) cache.clear();
   else cache.delete(indexId);
   resultCache.clear(indexId);
-  invalidatePriors(indexId);
 }

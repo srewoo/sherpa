@@ -1,10 +1,8 @@
 /**
  * On-device embedding via transformers.js (PRD 5.5.1).
  *
- * Which model runs is a user setting (see embed/models.ts); both bundled
- * options are 384-dimension, so the sharded storage layout (5.5.2) is unchanged
- * either way. Vectors from different models are not comparable, though, so the
- * model id is recorded on each index and checked before querying.
+ * Vectors from different models are not comparable, so the model id is recorded
+ * on each index and checked before querying.
  *
  * Everything is local. The ONNX runtime and the weights ship inside the
  * extension, because MV3 treats CDN-loaded WASM as remote code and PRD 5.10.1
@@ -15,6 +13,7 @@
  */
 
 import { pipeline, env } from "@xenova/transformers";
+import { embedByLength } from "./batching.js";
 import { findModel, DEFAULT_EMBEDDING_MODEL_ID, type EmbeddingModelSpec } from "./models.js";
 
 export { DEFAULT_EMBEDDING_MODEL_ID } from "./models.js";
@@ -52,7 +51,7 @@ async function selectedModelId(): Promise<string> {
  * query retrieval so the weights load only once (5.5.8).
  */
 export async function getEmbedder(modelId?: string): Promise<Embedder> {
-  const id = modelId ?? (await selectedModelId());
+  const id = findModel(modelId ?? (await selectedModelId())).id;
   let entry = cache.get(id);
   if (!entry) {
     entry = createEmbedder(findModel(id)).catch((err: unknown) => {
@@ -103,19 +102,9 @@ export async function createEmbedder(
   };
 
   return {
-    /**
-     * The model's own dimension, not the global constant.
-     *
-     * This read `EMBED_DIM` — a hardcoded 384 — which made the registry's `dim`
-     * field decorative and quietly wrong for any other model: vectors would be
-     * written and sliced at 384 while the model produced something else, so a
-     * 768-dimension model would not fail, it would return nonsense. Storage was
-     * never the constraint (`vectorStore.append` takes `dim` per index and
-     * records it), so the ceiling was this one line.
-     */
     dim: spec.dim,
     modelId: spec.id,
-    embed: run,
+    embed: (texts) => embedByLength(texts, spec.dim, run),
     embedQuery: (text) => run([spec.queryPrefix + text]),
   };
 }

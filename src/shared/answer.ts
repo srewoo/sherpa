@@ -9,7 +9,6 @@ import type { RetrievedArticle } from "@/domain/retrieval.js";
 import type { RefusalReason } from "@/generator/answerService.js";
 import type { Certainty } from "@/retrieval/confidence.js";
 import type { RefineOption } from "@/retrieval/refine.js";
-import type { Facet } from "@/retrieval/facet.js";
 
 export type { RefusalReason };
 
@@ -36,7 +35,6 @@ export type PanelEvent =
   | {
       readonly kind: "refine";
       readonly options: readonly RefineOption[];
-      readonly facet?: Facet;
     }
   | { readonly kind: "delta"; readonly delta: string }
   /**
@@ -54,7 +52,7 @@ export type PanelEvent =
    * `retrieval/intent.ts` answers without embedding, searching or calling a
    * model. It is a distinct event rather than a plain `delta` because the panel
    * must *not* draw its usual provenance furniture around it: a tier line
-   * reading "Extractive · ranked passages, no model" under the word "Hello"
+   * reading "Search results" under the word "Hello"
    * claims a search happened, and none did.
    */
   | { readonly kind: "chat"; readonly text: string }
@@ -67,7 +65,7 @@ export type PanelEvent =
       /** Retrieval was strong and the model still declined — see AnswerEvent. */
       readonly confident?: boolean;
       /** Per-page picks, which suspend the floor and answer from one document. */
-      readonly refine?: { readonly options: readonly RefineOption[]; readonly facet?: Facet };
+      readonly refine?: { readonly options: readonly RefineOption[] };
     }
   | { readonly kind: "done" };
 

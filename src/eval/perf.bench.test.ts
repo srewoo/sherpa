@@ -123,8 +123,7 @@ describe("retrieval performance at 15k chunks", () => {
 
   it("holds the vector matrix within the memory budget (§5.5)", async () => {
     const bytes = await vectorStore.byteSize(db, INDEX);
-    // float32 at 384 dims would be ~23 MB for 15k chunks; assert we're in that
-    // order of magnitude rather than accidentally storing per-record overhead.
+    // Exactly the floats, with no per-record overhead.
     const perVector = bytes / CHUNKS;
     expect(perVector).toBe(FIXTURE_DIM * 4);
     expect(bytes).toBeLessThan(64 * 1024 * 1024);

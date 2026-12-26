@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { minMaxNormalise, weightedFusion, applyBoost, DENSE_WEIGHT, SPARSE_WEIGHT } from "./fusion.js";
+import { minMaxNormalise, weightedFusion, DEFAULT_WEIGHTS } from "./fusion.js";
 
 describe("minMaxNormalise", () => {
   it("maps the range onto 0–1", () => {
@@ -41,8 +41,8 @@ describe("weightedFusion", () => {
 
   it("rewards agreement between retrievers", () => {
     const fused = weightedFusion([
-      { results: dense, weight: DENSE_WEIGHT },
-      { results: sparse, weight: SPARSE_WEIGHT },
+      { results: dense, weight: DEFAULT_WEIGHTS.dense },
+      { results: sparse, weight: DEFAULT_WEIGHTS.sparse },
     ]);
     const byId = new Map(fused.map((f) => [f.id, f.confidence]));
 
@@ -64,8 +64,8 @@ describe("weightedFusion", () => {
 
   it("returns a descending list bounded by 0–1", () => {
     const fused = weightedFusion([
-      { results: dense, weight: DENSE_WEIGHT },
-      { results: sparse, weight: SPARSE_WEIGHT },
+      { results: dense, weight: DEFAULT_WEIGHTS.dense },
+      { results: sparse, weight: DEFAULT_WEIGHTS.sparse },
     ]);
     for (const f of fused) {
       expect(f.confidence).toBeGreaterThanOrEqual(0);
@@ -78,29 +78,21 @@ describe("weightedFusion", () => {
   it("weights dense above sparse", () => {
     // Same normalised position in each list; dense should win on weight alone.
     const fused = weightedFusion([
-      { results: [{ id: 1, score: 1 }, { id: 9, score: 0 }], weight: DENSE_WEIGHT },
-      { results: [{ id: 2, score: 1 }, { id: 8, score: 0 }], weight: SPARSE_WEIGHT },
+      { results: [{ id: 1, score: 1 }, { id: 9, score: 0 }], weight: DEFAULT_WEIGHTS.dense },
+      { results: [{ id: 2, score: 1 }, { id: 8, score: 0 }], weight: DEFAULT_WEIGHTS.sparse },
     ]);
     expect(fused[0]?.id).toBe(1);
   });
 
   it("copes with an empty retriever", () => {
     const fused = weightedFusion([
-      { results: dense, weight: DENSE_WEIGHT },
-      { results: [], weight: SPARSE_WEIGHT },
+      { results: dense, weight: DEFAULT_WEIGHTS.dense },
+      { results: [], weight: DEFAULT_WEIGHTS.sparse },
     ]);
     expect(fused[0]?.id).toBe(1);
   });
 
   it("returns nothing when all weights are zero", () => {
     expect(weightedFusion([{ results: dense, weight: 0 }])).toEqual([]);
-  });
-});
-
-describe("applyBoost", () => {
-  it("scales but never leaves 0–1", () => {
-    expect(applyBoost(0.5, 1.15)).toBeCloseTo(0.575, 5);
-    expect(applyBoost(0.95, 1.5)).toBe(1);
-    expect(applyBoost(0.5, -1)).toBe(0);
   });
 });
