@@ -36,15 +36,16 @@ export const vectorStore = {
     if (dim <= 0 || batch.length % dim !== 0) {
       throw new Error(`vector batch length ${batch.length} not a multiple of dim ${dim}`);
     }
-    const existing = await allShards(db, indexId);
-    const startId = existing.reduce((n, s) => n + s.count, 0);
     const vectors = batch.length / dim;
-
     const tx = db.transaction("vectors", "readwrite");
+    // Only the tail: every earlier shard is full by construction, and reading
+    // them all here made each page cost more than the one before it.
+    const whole = IDBKeyRange.bound([indexId, 0], [indexId, Number.MAX_SAFE_INTEGER]);
+    const last = (await tx.store.openCursor(whole, "prev"))?.value;
+    const startId = last ? last.shard * SHARD_VECTORS + last.count : 0;
     let offset = 0;
-    let shardIdx = existing.length;
+    let shardIdx = last ? last.shard + 1 : 0;
 
-    const last = existing[existing.length - 1];
     if (last && last.count < SHARD_VECTORS) {
       const take = Math.min(SHARD_VECTORS - last.count, vectors);
       const merged = new Float32Array(last.count * dim + take * dim);

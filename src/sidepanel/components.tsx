@@ -138,10 +138,13 @@ function answerMarkdown(
 export function TurnView({
   turn,
   indexId,
+  partial = false,
   onPick,
 }: {
   turn: Turn;
   indexId: string | null;
+  /** The site is still being indexed, so an unanswered question may just be early. */
+  partial?: boolean;
   /** Called when a refinement chip is chosen; re-asks scoped to that page. */
   onPick?: (option: RefineOption) => void;
 }): JSX.Element {
@@ -173,7 +176,10 @@ export function TurnView({
       {answer.kind === "refusal" ? (
         <div className="answer">
           <div className="notice notice-amber" style={{ marginTop: 4 }}>
-            <span>{refusalText(answer.reason, answer.nearest.length > 0, answer.confident)}</span>
+            <span>
+              {refusalText(answer.reason, answer.nearest.length > 0, answer.confident)}
+              {partial && " This site is still being indexed, so try again once more pages are in."}
+            </span>
           </div>
           {answer.detail && (
             <div className="notice notice-amber" style={{ marginTop: 4 }}>
@@ -196,10 +202,10 @@ export function TurnView({
               <div className="refine-prompt soft">
                 {answer.confident
                   ? "Answer from one of these pages instead:"
-                  : (answer.refine.facet?.question ?? "Try one of these pages:")}
+                  : "Try one of these pages:"}
               </div>
               <ul className="option-chips">
-                {(answer.refine.facet?.options ?? answer.refine.options).map((option) => (
+                {answer.refine.options.map((option) => (
                   <li key={option.url}>
                     <button className="chip" type="button" onClick={() => onPick?.(option)}>
                       {option.label}
@@ -225,7 +231,7 @@ export function TurnView({
           {/*
             The tier line is a provenance claim, so it is shown only when there
             is provenance. A greeting answered locally searched nothing and ran
-            no model; labelling it "Extractive · ranked passages" would assert
+            no model; labelling it "Search results" would assert
             a search that never happened.
           */}
           {!answer.conversational && (
@@ -277,18 +283,14 @@ export function TurnView({
             had nowhere to go but to re-ask; picking one re-searched the chosen
             title and produced the same three chips again. Underneath an answer
             the same information costs nothing to ignore.
-
-            The facet question is used when a model could name what the options
-            differ by ("Which platform?"); otherwise the chips are page titles
-            under a neutral prompt, which is weaker but never wrong.
           */}
           {!answer.pending && answer.refine && answer.refine.options.length > 0 && (
             <div className="refine">
               <div className="refine-prompt soft">
-                {answer.refine.facet?.question ?? "Not what you meant?"}
+                Not what you meant?
               </div>
               <ul className="option-chips">
-                {(answer.refine.facet?.options ?? answer.refine.options).map((option) => (
+                {answer.refine.options.map((option) => (
                   <li key={option.url}>
                     <button className="chip" type="button" onClick={() => onPick?.(option)}>
                       {option.label}

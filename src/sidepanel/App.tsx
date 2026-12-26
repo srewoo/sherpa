@@ -20,6 +20,8 @@ import {
   isStale,
   type IndexOption,
 } from "./indexInfo.js";
+import { NanoSetup } from "@/ui/NanoSetup.js";
+import { loadSettings } from "@/settings/settings.js";
 import { HistoryPanel } from "./HistoryPanel.js";
 import {
   newSession,
@@ -128,7 +130,7 @@ function applyEvent(turn: Turn, event: PanelEvent, textRef: { text: string }): T
       ...turn,
       answer: {
         ...turn.answer,
-        refine: { options: event.options, ...(event.facet ? { facet: event.facet } : {}) },
+        refine: { options: event.options },
       },
     };
   }
@@ -160,6 +162,7 @@ export function App(): JSX.Element {
   const [inFlight, setInFlight] = useState<{ readonly id: string; readonly cancel: () => void } | null>(null);
   const [indexes, setIndexes] = useState<readonly IndexOption[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [onDevice, setOnDevice] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [starters, setStarters] = useState<readonly string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -181,14 +184,6 @@ export function App(): JSX.Element {
     setTurns([]);
   }, []);
 
-  useEffect(() => {
-    if (!hasExtension) return;
-    void loadIndexes().then(({ options, activeId: id }) => {
-      setIndexes(options);
-      setActiveId(id);
-    });
-  }, []);
-
   /**
    * Keep the index header honest after a crawl.
    *
@@ -202,22 +197,30 @@ export function App(): JSX.Element {
    * covers a panel that stayed open, and `visibilitychange` covers one that was
    * hidden or closed while the crawl ran.
    *
-   * Only the options are refreshed — never `activeId`. Re-setting that would
+   * An `activeId` already chosen is never replaced. Re-setting that would
    * restart the session and drop the conversation on screen for what is only a
    * metadata update.
    */
   useEffect(() => {
     if (!hasExtension) return;
+    let refreshedAt = 0;
     const refresh = (): void => {
-      void loadIndexes().then(({ options }) => setIndexes(options));
+      refreshedAt = Date.now();
+      void loadIndexes().then(({ options, activeId: preferred }) => {
+        setIndexes(options);
+        // Only when there was nothing to talk to: a first crawl just started.
+        setActiveId((current) => current ?? preferred);
+      });
+      void loadSettings().then((s) => setOnDevice(s.answer.mode === "auto"));
     };
+    refresh();
 
     const onMessage = (msg: unknown): void => {
       const m = msg as { type?: string; progress?: { phase?: string } };
       if (m?.type !== "crawl/progress") return;
-      // Only terminal phases: refreshing on every fetched page would re-read
-      // the whole registry hundreds of times during a crawl.
-      if (m.progress?.phase === "done" || m.progress?.phase === "error") refresh();
+      // Progress arrives per page; the page count needs re-reading far less often.
+      const finished = m.progress?.phase === "done" || m.progress?.phase === "error";
+      if (finished || Date.now() - refreshedAt > 10_000) refresh();
     };
     const onVisible = (): void => {
       if (document.visibilityState === "visible") refresh();
@@ -241,7 +244,7 @@ export function App(): JSX.Element {
     /**
      * Start loading the embedder and the index while the user is still reading
      * the page. Neither depends on the question, and both are slow enough to
-     * dominate the first answer's latency — the weights are 33 MB and a cold
+     * dominate the first answer's latency — the weights are 110 MB and a cold
      * session is 350–1000 ms at 15k chunks. Also runs on a site switch, which
      * is exactly when the next index is cold.
      */
@@ -507,7 +510,7 @@ export function App(): JSX.Element {
         </div>
       </div>
 
-      {active && active.pageCount === 0 ? (
+      {active && active.pageCount === 0 && !active.partial ? (
         <div className="panel-freshness">
           <span className="dot dot-amber" />
           <span>This index is empty — nothing has been crawled into it yet.</span>
@@ -519,11 +522,19 @@ export function App(): JSX.Element {
         <div className="panel-freshness">
           <span className="dot dot-amber" />
           <span>
-            This index was built with an older embedding model, so search would be unreliable.
+            This index was built by an older version of Sherpa. Rebuilding it gives better answers.
           </span>
           <button className="link-btn" type="button" onClick={() => requestFullRecrawl(active.id)}>
             Rebuild
           </button>
+        </div>
+      ) : active?.partial ? (
+        <div className="panel-freshness" role="status">
+          <span className="dot dot-amber" />
+          <span>
+            Still indexing <span className="mono">{active.host}</span>. Pages searchable so far:{" "}
+            {active.pageCount.toLocaleString()}
+          </span>
         </div>
       ) : active ? (
         <div className="panel-freshness">
@@ -547,6 +558,8 @@ export function App(): JSX.Element {
         )
       )}
 
+      {active && active.pageCount > 0 && onDevice && <NanoSetup />}
+
       {historyOpen && (
         <HistoryPanel
           entries={history}
@@ -567,12 +580,12 @@ export function App(): JSX.Element {
               key={t.id}
               turn={t}
               indexId={activeId}
+              partial={active?.partial ?? false}
               // Three things, and each matters. The label becomes the visible
               // question so the conversation reads naturally; the URL scopes
               // the search to the page the user chose, which is what stops the
-              // old ask-again loop; and the *original* question is what the
-              // pick gets learned against, since binding a page title to its
-              // own page teaches nothing (prior.ts).
+              // old ask-again loop; and the *original* question is what
+              // gets answered, since the label is only a page title.
               onPick={(option) => submit(option.label, option.url, t.question)}
             />
           ))
@@ -671,6 +684,15 @@ function EmptyState({
   // An index that exists but holds nothing — usually a re-crawl that was
   // cleared and then couldn't run, e.g. blocked at a sign-in page.
   if (site.pageCount === 0) {
+    if (site.partial) {
+      return (
+        <div className="empty">
+          <BrandMark className="empty-mark" />
+          <h3>Reading {site.label}</h3>
+          <p>You can ask your first question as soon as the first pages are in, usually within a minute.</p>
+        </div>
+      );
+    }
     return (
       <div className="empty">
         <BrandMark className="empty-mark" />

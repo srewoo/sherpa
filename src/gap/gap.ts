@@ -1,6 +1,6 @@
 /**
- * Content-gap analysis (PRD 5.11). Turns logged queries into "N users asked
- * about X, no adequate content exists". Failures are queries that fell below
+ * Unanswered-question analysis (PRD 5.11). The log belongs to one browser, so a
+ * count is how often this person asked, never how many people did. Failures are queries that fell below
  * the refusal floor, weren't answered, or got a 👎. They're clustered by
  * semantic similarity (token Jaccard as a dependency-free proxy) and ranked by
  * volume. Pure + tested; the report feeds the docs backlog via CSV/Markdown.
@@ -119,7 +119,9 @@ export function buildGapReport(clusters: readonly Cluster[]): GapRow[] {
 }
 
 export function toCSV(rows: readonly GapRow[]): string {
-  const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  // A leading = + - or @ would run as a formula when the file is opened in a
+  // spreadsheet, and the topic is whatever somebody typed.
+  const esc = (s: string) => `"${s.replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
   const head = "topic,count,avg_score,examples";
   const body = rows.map((r) => [esc(r.topic), r.count, r.avgScore.toFixed(3), esc(r.examples.join(" | "))].join(","));
   return [head, ...body].join("\n");

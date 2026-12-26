@@ -20,6 +20,8 @@ export interface LanguageModelOptions {
   readonly initialPrompts?: { role: string; content: string }[];
   readonly expectedInputs?: readonly LanguageModelExpectation[];
   readonly expectedOutputs?: readonly LanguageModelExpectation[];
+  /** Called with a target that fires `downloadprogress`; `loaded` runs 0 to 1. */
+  readonly monitor?: (target: EventTarget) => void;
 }
 
 export interface LanguageModelSession {

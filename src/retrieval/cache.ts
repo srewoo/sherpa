@@ -4,9 +4,8 @@
  * Users re-ask. They rephrase and come back, they reopen the panel on the same
  * page, and — now that a refinement chip re-queries by design — the same text
  * can arrive twice in as many seconds. Retrieval is fast (p95 well inside the
- * 150 ms budget) but not free: it embeds the query, scans the full vector
- * matrix, runs BM25 twice for pseudo-relevance feedback, and may wake a
- * cross-encoder.
+ * 150 ms budget) but not free: it embeds the query and scans the full vector
+ * matrix.
  *
  * Scope is deliberately narrow. This caches the *search*, not the answer —
  * generation still runs, so a cached turn still streams fresh text. And the key
@@ -21,29 +20,9 @@ import type { RetrieveResult } from "@/domain/retrieval.js";
 export interface CacheKeyParts {
   readonly indexId: string;
   readonly search: string;
-  readonly denseText?: string;
-  readonly currentUrl?: string;
   readonly focusUrl?: string;
-  /**
-   * Whether the cross-encoder ran.
-   *
-   * `getReranker()` returns undefined while the weights are still loading and
-   * after a transient failure, so the same query can legitimately be reranked
-   * on one turn and not the next. Without this in the key, the first
-   * un-reranked result would be served for the rest of the TTL — the reranker
-   * would appear not to work, with nothing to show why.
-   */
-  readonly reranked?: boolean;
 }
 
-/**
- * Every field that can change the result set.
- *
- * `denseText` is included because HyDE is generative: the same question can
- * produce a different passage on a later turn, and treating those as one query
- * would serve a result the current inputs never produced. Priors are covered by
- * invalidation rather than the key — a pick clears the cache outright.
- */
 /**
  * Field separator. A NUL rather than a space, because every part is free text:
  * with a space, an index called "a" and a query "b c" would key identically to
@@ -56,10 +35,7 @@ export function cacheKey(parts: CacheKeyParts): string {
   return [
     parts.indexId,
     parts.search,
-    parts.denseText ?? "",
-    parts.currentUrl ?? "",
     parts.focusUrl ?? "",
-    parts.reranked ? "rr" : "",
   ].join(SEP);
 }
 

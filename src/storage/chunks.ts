@@ -45,8 +45,8 @@ export const chunkStore = {
     return chunks.reduce((n, c) => n + c.text.length + c.body.length + c.url.length + c.headingPath.length, 0);
   },
 
-  /** Remove all chunks of one page (its vectors are left orphaned but resolve
-   * to nothing, so retrieval skips them). Used by incremental recrawl (5.6.5). */
+  /** Remove all chunks of one page (5.6.5). Its vector rows stay behind until
+   * `compactIndex` runs at the end of the crawl; retrieval ignores them meanwhile. */
   async deleteByUrl(db: SherpaDatabase, indexId: string, url: string): Promise<void> {
     const tx = db.transaction("chunks", "readwrite");
     const range = IDBKeyRange.only([indexId, url]);

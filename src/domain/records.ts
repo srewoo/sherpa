@@ -4,7 +4,6 @@
  */
 
 import type { CrawlConfig } from "./config.js";
-import type { ConfidenceFloors } from "./retrieval.js";
 
 /**
  * Why an answer was withheld.
@@ -33,22 +32,15 @@ export type RefusalReason =
   /** Restored from a conversation saved before the reason was recorded. */
   | "unknown";
 
+export const SCHEMA_VERSION = 2;
 
 /**
- * Refusal bands measured against one corpus, stored on its index.
+ * Raised when what gets embedded or tokenized changes, so an index built the old
+ * way is offered a rebuild instead of quietly searching worse.
  *
- * Declared here rather than in `retrieval/calibrate.ts` for the same reason as
- * `RefusalReason`: `IndexMeta` holds one, and a stored record must not have to
- * reach up into the retrieval layer to describe its own shape.
+ * 2: page titles are embedded, long tables are split, codes are kept whole.
  */
-export interface Calibration extends ConfidenceFloors {
-  /** How many probe questions the floor was derived from. */
-  readonly samples: number;
-  /** When it was measured, so a stale calibration is visible. */
-  readonly at: number;
-}
-
-export const SCHEMA_VERSION = 2;
+export const INDEX_FORMAT = 2;
 
 /** Registry entry for one indexed site (PRD 5.6.1). */
 export interface IndexMeta {
@@ -61,6 +53,11 @@ export interface IndexMeta {
   readonly sizeBytes: number;
   readonly createdAt: number;
   readonly lastIndexedAt: number;
+  /**
+   * The first crawl has not finished, so this covers only some of the site.
+   * Questions are answered from it anyway, and the panel says how much it has.
+   */
+  readonly partial?: boolean;
   readonly schemaVersion: number;
   /**
    * The embedding model this index was built with. Vectors from different
@@ -68,33 +65,8 @@ export interface IndexMeta {
    * returns nonsense; retrieval checks this and asks for a rebuild instead.
    */
   readonly embeddingModel?: string;
-  /**
-   * Refusal bands measured against *this* corpus at the end of its crawl.
-   *
-   * A cosine threshold is a property of the model and the corpus together, not
-   * of the product. The shipped constant (0.45) sat below the lowest score any
-   * unanswerable question produced on three real help centres, so the refusal
-   * path could never fire — and no single replacement worked, because the same
-   * sweep wanted 0.75 for one site and 0.80 for another. Measured per index,
-   * beside the model that measured it. See `retrieval/calibrate.ts`.
-   *
-   * Absent on every index built before this existed; those fall back to
-   * Settings, unchanged.
-   */
-  readonly floors?: Calibration;
-  /**
-   * Rescore this index's top results with the cross-encoder.
-   *
-   * Per index, not global, because it was measured helping and hurting on the
-   * same day: +45 points hit@1 on a help centre built from near-synonymous
-   * titles, and **−30 points** on one where first-stage ranking was already
-   * good. A single switch is wrong in both positions — off abandons the corpus
-   * that needs it, on wrecks the corpus that doesn't.
-   *
-   * Undefined means "not decided for this index" and falls back to the global
-   * setting, so nothing changes for anyone who never opens the toggle.
-   */
-  readonly rerank?: boolean;
+  /** `INDEX_FORMAT` when this was built; absent means 1. */
+  readonly format?: number;
   /**
    * Set when a scheduled refresh could not run because host access for this
    * site is no longer granted. A background job cannot show a permission
@@ -161,6 +133,11 @@ export interface StoredPage {
   readonly indexId: string;
   readonly url: string;
   readonly htmlHash: string;
+  /**
+   * Hash of the extracted text, which is what gets embedded. Absent on pages
+   * indexed before it existed; those fall back to `htmlHash` once.
+   */
+  readonly textHash?: string;
   readonly etag: string | undefined;
   readonly lastmod: string | undefined;
   readonly title: string;
@@ -184,4 +161,9 @@ export interface StoredChunk {
   readonly position: number;
   readonly title: string;
   readonly contentHash: string;
+  /**
+   * Embedding of the page title, on the page's first chunk only. A title says
+   * what the page is for, which no single passage of it has to.
+   */
+  readonly titleVector?: Float32Array;
 }

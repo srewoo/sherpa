@@ -18,25 +18,20 @@
  */
 
 import "fake-indexeddb/auto";
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import { openSherpaDb } from "@/storage/db.js";
-import { chunkStore } from "@/storage/chunks.js";
-import { vectorStore } from "@/storage/vectors.js";
-import { bm25Store } from "@/storage/bm25Store.js";
 import { retrieve } from "@/retrieval/retrieve.js";
-import { invalidateSession } from "@/retrieval/session.js";
-import { createEmbedder, type Embedder } from "@/embed/embedder.js";
+import { createEmbedder } from "@/embed/embedder.js";
 import { findModel, DEFAULT_EMBEDDING_MODEL_ID } from "@/embed/models.js";
-import { DEFAULT_REFUSAL_FLOOR } from "@/settings/settings.js";
+import { DEFAULT_FLOORS } from "@/retrieval/confidence.js";
 import { ByokGenerator } from "@/generator/byok.js";
 import { isRefusal } from "@/generator/answerService.js";
-import type { StoredChunk } from "@/domain/records.js";
 import type { ByokProvider } from "@/domain/generator.js";
 
-import { parseCorpusExport } from "@/storage/corpusExport.js";
+import { chunksFromExport, parseCorpusExport } from "@/storage/corpusExport.js";
+import { ROOT, VectorCache, seedIndex } from "./loadCorpus.js";
 import { parseQuestionSet } from "./questionSet.js";
 import { runCase, summarize, formatReport, type EvalCaseResult } from "./realHarness.js";
 import { sweepFloors, recommendFloor, formatFloorSweep, type FloorCase } from "./floorSweep.js";
@@ -44,76 +39,14 @@ import { sweepFloors, recommendFloor, formatFloorSweep, type FloorCase } from ".
 const CORPUS_PATH = process.env["SHERPA_CORPUS"] ?? "eval/corpus.json";
 const QUESTIONS_PATH = process.env["SHERPA_QUESTIONS"] ?? "eval/questions.jsonl";
 const MODEL_ID = process.env["SHERPA_MODEL_ID"] ?? DEFAULT_EMBEDDING_MODEL_ID;
-const FLOOR = Number(process.env["SHERPA_FLOOR"] ?? DEFAULT_REFUSAL_FLOOR);
+const FLOOR = Number(process.env["SHERPA_FLOOR"] ?? DEFAULT_FLOORS.refuse);
 const API_KEY = process.env["SHERPA_API_KEY"];
 const PROVIDER = (process.env["SHERPA_PROVIDER"] ?? "anthropic") as ByokProvider;
 const ANSWER_MODEL = process.env["SHERPA_ANSWER_MODEL"] ?? "claude-sonnet-5";
 
-const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "../..");
 const INDEX = "eval";
 
 const haveInputs = existsSync(CORPUS_PATH) && existsSync(QUESTIONS_PATH);
-
-/**
- * Embedding a few thousand chunks takes minutes, and the whole point of this
- * harness is a loop you'll actually re-run after a change. Vectors are cached
- * by (model, content hash) so only genuinely new text is recomputed.
- */
-function cachePath(): string {
-  return join(ROOT, ".eval-cache", `${MODEL_ID.replace(/\//g, "_")}.json`);
-}
-
-function loadCache(): Map<string, number[]> {
-  const path = cachePath();
-  if (!existsSync(path)) return new Map();
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, number[]>;
-    return new Map(Object.entries(raw));
-  } catch {
-    return new Map(); // a corrupt cache is a slow run, not a failed one
-  }
-}
-
-function saveCache(cache: ReadonlyMap<string, number[]>): void {
-  const path = cachePath();
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(Object.fromEntries(cache)));
-}
-
-async function embedCorpus(
-  embedder: Embedder,
-  chunks: readonly StoredChunk[],
-): Promise<Float32Array> {
-  const cache = loadCache();
-  const out = new Float32Array(chunks.length * embedder.dim);
-  const todo: number[] = [];
-
-  chunks.forEach((chunk, i) => {
-    const hit = cache.get(chunk.contentHash);
-    if (hit && hit.length === embedder.dim) out.set(hit, i * embedder.dim);
-    else todo.push(i);
-  });
-
-  if (todo.length > 0) {
-    process.stdout.write(`embedding ${todo.length} of ${chunks.length} chunks…\n`);
-    const BATCH = 32;
-    for (let start = 0; start < todo.length; start += BATCH) {
-      const slice = todo.slice(start, start + BATCH);
-      const flat = await embedder.embed(slice.map((i) => chunks[i]!.text));
-      slice.forEach((chunkIndex, j) => {
-        const vector = flat.subarray(j * embedder.dim, (j + 1) * embedder.dim);
-        out.set(vector, chunkIndex * embedder.dim);
-        cache.set(chunks[chunkIndex]!.contentHash, [...vector]);
-      });
-      if (start % (BATCH * 10) === 0) {
-        process.stdout.write(`  ${Math.min(start + BATCH, todo.length)}/${todo.length}\n`);
-      }
-    }
-    saveCache(cache);
-  }
-
-  return out;
-}
 
 describe.skipIf(!haveInputs)("real eval", () => {
   it(
@@ -147,33 +80,8 @@ describe.skipIf(!haveInputs)("real eval", () => {
         ort: join(ROOT, "public/ort/"),
       });
 
-      const chunks: StoredChunk[] = corpus.chunks.map((c) => ({
-        indexId: INDEX,
-        vectorId: c.vectorId,
-        text: c.text,
-        body: c.body,
-        url: c.url,
-        anchor: undefined,
-        headingPath: c.headingPath,
-        position: c.position,
-        title: c.title,
-        contentHash: c.contentHash,
-      }));
-
-      const db = await openSherpaDb("eval-real");
-      invalidateSession();
-      await vectorStore.append(db, INDEX, await embedCorpus(embedder, chunks), embedder.dim);
-      await chunkStore.putBatch(db, chunks);
-      await bm25Store.build(
-        db,
-        INDEX,
-        chunks.map((c) => ({
-          id: c.vectorId,
-          title: c.title,
-          section: c.headingPath,
-          content: c.body,
-        })),
-      );
+      const cache = new VectorCache(MODEL_ID, embedder.dim);
+      const { db } = await seedIndex(chunksFromExport(corpus, INDEX), INDEX, embedder, cache);
 
       const generator = API_KEY
         ? new ByokGenerator({ provider: PROVIDER, model: ANSWER_MODEL, apiKey: API_KEY })
@@ -184,7 +92,11 @@ describe.skipIf(!haveInputs)("real eval", () => {
         results.push(
           await runCase(
             {
-              retrieve: (q) => retrieve({ db, indexId: INDEX, embedder }, q),
+              // The harness thresholds `topScore`; the product thresholds confidence.
+              retrieve: async (q) => {
+                const r = await retrieve({ db, indexId: INDEX, embedder }, q);
+                return { articles: r.articles, topScore: r.confidence };
+              },
               ...(generator
                 ? {
                     answer: async (q, articles) => {

@@ -10,6 +10,7 @@
 
 import { closeSherpaDb } from "./db.js";
 import { DB_NAME } from "./schema.js";
+import { SECRET_DB } from "@/settings/secret.js";
 
 const BLOCKED_GRACE_MS = 3000;
 
@@ -63,6 +64,7 @@ export async function deleteEverything(): Promise<WipeResult> {
   // never leave the key behind.
   if (typeof chrome !== "undefined" && chrome.storage?.local) {
     await chrome.storage.local.clear();
+    indexedDB.deleteDatabase(SECRET_DB);
   }
   return result;
 }

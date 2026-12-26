@@ -14,6 +14,8 @@
  */
 
 import { Bm25Index, type Bm25Snapshot } from "./bm25.js";
+import type { CorpusTerms } from "./evidence.js";
+import { stem } from "./terms.js";
 
 export const FIELD_WEIGHTS = {
   title: 2,
@@ -42,8 +44,9 @@ export interface FieldedSnapshot {
  * weights; fusion normalises the result, so the absolute scale doesn't matter,
  * only the relative ordering the weights produce.
  */
-export class FieldedBm25Index {
+export class FieldedBm25Index implements CorpusTerms {
   private readonly indexes: Map<FieldName, Bm25Index>;
+  private stemFrequency: Map<string, number> | undefined;
 
   private constructor(indexes: Map<FieldName, Bm25Index>) {
     this.indexes = indexes;
@@ -73,6 +76,33 @@ export class FieldedBm25Index {
     const fields: Partial<Record<FieldName, Bm25Snapshot>> = {};
     for (const [field, index] of this.indexes) fields[field] = index.toSnapshot();
     return { fields };
+  }
+
+  containing(term: string): number[] {
+    return [...this.indexes.values()].flatMap((index) => index.containing(term));
+  }
+
+  get size(): number {
+    return this.indexes.get("content")?.size ?? 0;
+  }
+
+  /**
+   * Summed over the words sharing a stem, so a chunk using two of them counts
+   * twice. Close enough for weighting, and it needs no second index.
+   */
+  frequency(stemmed: string): number {
+    if (!this.stemFrequency) {
+      const byTerm = new Map<string, number>();
+      for (const index of this.indexes.values()) {
+        for (const [term, n] of index.vocabulary()) byTerm.set(term, Math.max(byTerm.get(term) ?? 0, n));
+      }
+      this.stemFrequency = new Map();
+      for (const [term, n] of byTerm) {
+        const key = stem(term);
+        this.stemFrequency.set(key, (this.stemFrequency.get(key) ?? 0) + n);
+      }
+    }
+    return Math.min(this.size, this.stemFrequency.get(stemmed) ?? 0);
   }
 
   /**

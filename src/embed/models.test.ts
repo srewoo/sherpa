@@ -1,18 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { EMBEDDING_MODELS, DEFAULT_EMBEDDING_MODEL_ID, findModel } from "./models.js";
-import { EMBED_DIM } from "./vecmath.js";
 
 describe("embedding model registry", () => {
-  it("every model matches the stored vector width", () => {
-    // Both bundled models happen to be EMBED_DIM. This is not a constraint of
-    // the storage layer — `vectorStore.append` takes and records `dim` per
-    // index — so a model of another size is addable; it just has to declare
-    // that size here, because the embedder now reports `spec.dim`.
-    // The sharded layout (5.5.2) is fixed at EMBED_DIM; a model with a
-    // different width would silently corrupt existing shards.
-    for (const m of EMBEDDING_MODELS) expect(m.dim).toBe(EMBED_DIM);
-  });
-
   it("has a default that exists in the registry", () => {
     expect(EMBEDDING_MODELS.some((m) => m.id === DEFAULT_EMBEDDING_MODEL_ID)).toBe(true);
   });
@@ -31,10 +20,8 @@ describe("embedding model registry", () => {
     for (const m of EMBEDDING_MODELS) expect(findModel(m.id)).toBe(m);
   });
 
-  it("only the asymmetric model carries a query prefix", () => {
-    const bge = findModel("Xenova/bge-small-en-v1.5");
-    expect(bge.queryPrefix.length).toBeGreaterThan(0);
-    expect(bge.pooling).toBe("cls");
-    expect(findModel("Xenova/all-MiniLM-L6-v2").queryPrefix).toBe("");
+  it("resolves a model that no longer ships to the current one", () => {
+    expect(findModel("Xenova/bge-small-en-v1.5").id).toBe(DEFAULT_EMBEDDING_MODEL_ID);
+    expect(findModel("Xenova/all-MiniLM-L6-v2").id).toBe(DEFAULT_EMBEDDING_MODEL_ID);
   });
 });

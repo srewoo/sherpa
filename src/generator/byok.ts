@@ -178,11 +178,12 @@ function request(cfg: ByokConfig, prompt: string, signal: AbortSignal): Request 
       }),
     });
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:streamGenerateContent?alt=sse&key=${cfg.apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:streamGenerateContent?alt=sse`;
   return new Request(url, {
     method: "POST",
     signal,
-    headers: { "content-type": "application/json" },
+    // In a header, because URLs end up in proxy logs and error messages.
+    headers: { "content-type": "application/json", "x-goog-api-key": cfg.apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -356,8 +357,8 @@ export class ByokGenerator implements AnswerGenerator {
    * it, so a burst of retried failures counts once per attempt towards opening
    * it, which is the signal the breaker wants.
    */
-  private async guarded<T>(role: "answer" | "complete", fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    const breaker = breakers.get(providerBreakerName(this.cfg.provider, role));
+  private async guarded<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const breaker = breakers.get(providerBreakerName(this.cfg.provider));
     try {
       breaker.check();
     } catch (error) {
@@ -404,7 +405,7 @@ export class ByokGenerator implements AnswerGenerator {
           return fn(signal);
         },
         {
-          label: `byok:${role}:${this.cfg.provider}`,
+          label: `byok:${this.cfg.provider}`,
           ...this.opts.retry,
         },
       );
@@ -450,7 +451,7 @@ export class ByokGenerator implements AnswerGenerator {
     let produced = 0;
     let text = "";
     let usage: TokenUsage = ZERO_USAGE;
-    const res = await this.guarded("answer", (signal) => this.send(prompt, signal));
+    const res = await this.guarded((signal) => this.send(prompt, signal));
 
     try {
       for await (const data of sseData(res, idleTimeout, () => {
@@ -507,56 +508,6 @@ export class ByokGenerator implements AnswerGenerator {
     );
   }
 
-  /**
-   * A short prompt with no grounding, for query understanding.
-   *
-   * Reuses the same streaming request the answer path uses and joins the
-   * pieces, rather than adding a second per-provider request shape to keep in
-   * step. These prompts produce a sentence or two, so the streaming overhead is
-   * irrelevant and the saving in duplicated provider quirks is not.
-   *
-   * Runs on its own breaker. An answer-sized request failing on context length
-   * says nothing about whether a one-line rewrite would work, and letting it
-   * block rewriting would silently switch off two settings the user turned on.
-   */
-  async complete(prompt: string): Promise<string> {
-    // Same boundary as `answer`: these prompts are built around the user's own
-    // question, so they carry the same exposure.
-    const masked = maskPii(prompt, { kinds: EGRESS_KINDS });
-    return this.guarded("complete", async (signal) => {
-      const res = await this.send(masked, signal);
-      const idleTimeout = this.opts.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
-      let out = "";
-      let usage: TokenUsage = ZERO_USAGE;
-      for await (const data of sseData(res, idleTimeout, () => {
-        throw this.error("timeout", `stopped sending data for ${idleTimeout} ms`);
-      })) {
-        const framed = frameError(data);
-        if (framed) throw this.error(kindForMessage(framed.message), framed.message, 200);
-        const reported = usageFromFrame(this.cfg.provider, data);
-        if (reported) usage = mergeReported(usage, reported);
-        out += extractDelta(this.cfg.provider, data);
-      }
-      /**
-       * Counted too, and this is the half that surprises people.
-       *
-       * Query rewriting and HyDE each add a provider call to *every question*,
-       * and they are switched on in Settings with no hint that they cost
-       * anything. Attributing them makes that visible instead of leaving an
-       * unexplained gap between the answers on screen and the bill.
-       */
-      this.opts.onUsage?.(
-        usage.promptTokens > 0 || usage.completionTokens > 0
-          ? usage
-          : {
-              promptTokens: estimateTokens(SYSTEM) + estimateTokens(masked),
-              completionTokens: estimateTokens(out),
-              estimated: true,
-            },
-      );
-      return out.trim();
-    });
-  }
 }
 
 /**

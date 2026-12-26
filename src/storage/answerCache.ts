@@ -55,8 +55,7 @@ export interface AnswerKeyParts {
   /**
    * Everything in Settings that changes what comes back.
    *
-   * Floors change whether an answer happens at all; reranking, HyDE and query
-   * rewriting change which pages ground it. A user who moves a slider and
+   * The confidence bands decide whether an answer happens at all. A user who moves a slider and
    * re-asks is testing the slider, and serving them the pre-slider answer would
    * make the setting look broken.
    */
@@ -95,24 +94,15 @@ export function answerKey(parts: AnswerKeyParts): string {
  * Fold the settings that change an answer into one opaque string.
  *
  * Primitives rather than the `Settings` object, so the storage layer does not
- * have to import from `settings` or `retrieval` to describe its own key. The
- * caller passes the *effective* floors — the ones `floorsForIndex` resolved,
- * not the raw stored ones — because a calibrated index answers by its own bands
- * and those are what actually decided the turn.
+ * have to import from `settings` or `retrieval` to describe its own key.
  */
 export function settingsFingerprint(parts: {
   readonly refuseFloor: number;
   readonly confidentFloor: number;
-  readonly rerank: boolean;
-  readonly hyde: boolean;
-  readonly rewriteQueries: boolean;
 }): string {
   return [
     parts.refuseFloor.toFixed(3),
     parts.confidentFloor.toFixed(3),
-    parts.rerank ? "rr" : "",
-    parts.hyde ? "hy" : "",
-    parts.rewriteQueries ? "rw" : "",
   ].join("|");
 }
 

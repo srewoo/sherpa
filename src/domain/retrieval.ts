@@ -29,7 +29,7 @@ export interface RetrievedArticle {
   /**
    * Best cosine similarity among its chunks — an absolute value, comparable
    * across queries. This is what the source card displays and what the refusal
-   * floor (5.8.8) compares against.
+   * decision (5.8.8) starts from.
    */
   readonly similarity: number | undefined;
   /** Anchor of the highest-scoring chunk, so a citation deep-links to it. */
@@ -43,8 +43,7 @@ export interface RetrievedArticle {
 export interface RetrievedChunk extends StoredChunk {
   /**
    * Fused confidence, 0–1 — the weighted mean of min-max normalised dense and
-   * sparse scores. Unlike the RRF score it replaces, this is comparable across
-   * queries, so it drives both ranking and the refusal floor (5.8.8).
+   * sparse scores. Orders results within one query; not comparable across queries.
    */
   readonly score: number;
   /**
@@ -62,12 +61,8 @@ export interface RetrievedChunk extends StoredChunk {
 }
 
 /**
- * The cosine bands that decide whether to answer, hedge, or refuse.
- *
- * Declared in the domain layer because a stored `Calibration` on `IndexMeta` is
- * a pair of these — the shape crosses the storage boundary, so it cannot live
- * above it. `retrieval/confidence.ts` owns the behaviour and re-exports the
- * type, which is where the reasoning about the numbers themselves belongs.
+ * The bands of `RetrieveResult.confidence` that decide whether to answer, hedge
+ * or refuse. In the domain layer because settings and generation both name it.
  */
 export interface ConfidenceFloors {
   /** Below this, refuse. */
@@ -86,20 +81,16 @@ export interface ConfidenceFloors {
  */
 export interface RetrieveResult {
   readonly articles: readonly RetrievedArticle[];
-  /**
-   * Best *absolute* cosine similarity across the results — what the refusal
-   * floor compares against (PRD 5.8.8).
-   *
-   * Deliberately not the fused score: min-max normalisation is relative to the
-   * query, so the top fused score is ~1 for every query including ones the
-   * index cannot answer. Using it as a gate makes the adversarial false-answer
-   * rate 100%. Ranking is relative; the answer/refuse decision has to be
-   * absolute.
-   */
+  /** Best absolute cosine across the results. Shown and logged, never thresholded. */
   readonly topScore: number;
   /**
-   * False when the embedder was unavailable and only BM25 ran. The caller must
-   * not compare `topScore` to a cosine floor in that case — there is no cosine.
+   * How likely the index answers this question, 0 to 1 (retrieval/evidence.ts).
+   * This is what the refusal bands compare against.
+   */
+  readonly confidence: number;
+  /**
+   * False when the embedder was unavailable and only BM25 ran. There is no
+   * cosine then, so `confidence` means nothing and the bands are skipped.
    */
   readonly denseAvailable: boolean;
 }

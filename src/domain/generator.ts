@@ -63,17 +63,4 @@ export interface AnswerGenerator {
   readonly pack: PackOptions;
   availability(): Promise<TierAvailability>;
   answer(req: AnswerRequest): AsyncIterable<AnswerChunk>;
-  /**
-   * Run a short, non-grounded prompt and return the whole reply.
-   *
-   * This exists for the query-understanding steps — HyDE and query rewriting —
-   * which need a model but not *this* model's answering behaviour. They used to
-   * call Chrome's Nano directly, which meant that with a BYOK key configured
-   * and Nano unavailable (the common case) both features silently did nothing:
-   * two settings the user had switched on, costing nothing and doing nothing.
-   *
-   * Optional, because not every tier has a model behind it. Extractive omits it
-   * and the features correctly stay off rather than pretending.
-   */
-  complete?(prompt: string): Promise<string>;
 }

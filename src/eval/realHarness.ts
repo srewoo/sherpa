@@ -10,7 +10,7 @@
  *
  * This harness closes that gap. Same code paths, but a labelled question set, a
  * real crawled corpus and the true embedding model. It is a script, not a CI
- * gate: loading 33 MB of ONNX weights and embedding a few thousand chunks takes
+ * gate: loading 110 MB of ONNX weights and embedding a few thousand chunks takes
  * minutes, which is right for a decision and wrong for every commit.
  *
  * The reporting is deliberately split three ways, because "the answer was bad"

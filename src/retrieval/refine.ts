@@ -132,8 +132,8 @@ export function chooseRefinements(
   /**
    * The spread across the leading pages — max minus min, not first minus last.
    *
-   * `articles` arrive in *rank* order, and rank order is no longer cosine order:
-   * the cross-encoder reorders the head, and so do the learned pick priors.
+   * `articles` arrive in *rank* order, and rank order is not cosine order:
+   * titles, keywords and exact codes all move pages.
    * Taking the ends of the rank-ordered list would compare two arbitrary
    * members of the set, and can even go negative — cosines of [0.55, 0.60,
    * 0.82] would read as a spread of -0.27 and offer chips on the one case this

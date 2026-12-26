@@ -6,9 +6,8 @@
  * better than rank-only fusion. Chunks are then assembled into articles with
  * their neighbours, so an answer cites documents rather than fragments.
  *
- * Two scores, kept strictly apart: the fused score *ranks* (relative to the
- * query), and raw cosine *decides* (absolute, comparable across queries). See
- * RetrieveResult.topScore.
+ * Ranking and deciding are kept apart: the fused score orders results within one
+ * query, and `RetrieveResult.confidence` says whether to answer at all.
  *
  * Index data comes from a cached session rather than IndexedDB reads per query
  * — that is what keeps p95 inside the 150 ms budget at 15k chunks (5.7.6). The
@@ -19,14 +18,13 @@ import type { RetrievedArticle, RetrieveResult } from "@/domain/retrieval.js";
 import type { SherpaDatabase } from "@/storage/db.js";
 import type { StoredChunk } from "@/domain/records.js";
 import { normalizeInPlace, dot } from "@/embed/vecmath.js";
-import { cosineTopK } from "./cosine.js";
+import { cosineAll, topK } from "./cosine.js";
+import { identifiers } from "./bm25.js";
 import { loadSession, type IndexSession } from "./session.js";
-import { weightedFusion, applyBoost, DENSE_WEIGHT, SPARSE_WEIGHT, EXPANDED_WEIGHT } from "./fusion.js";
+import { weightedFusion, DEFAULT_WEIGHTS, type FusedScore, type Weights } from "./fusion.js";
 import { assembleArticles, DEFAULT_ASSEMBLE, type AssembleOptions, type ScoredChunk } from "./articles.js";
-import { expandQuery, DEFAULT_EXPANSION, type ExpansionOptions } from "./expansion.js";
-import { applyRerank, DEFAULT_RERANK, type RerankOptions, type Reranker } from "./rerank.js";
-import { priorBoosts, type PriorIndex } from "./prior.js";
-import { sameSection } from "@/lib/url.js";
+import { answerability, CODE_FOUND, coverage, EVIDENCE_CHUNKS } from "./evidence.js";
+import { withoutProductName } from "./productName.js";
 import { log } from "@/lib/log.js";
 
 export interface Embedderish {
@@ -43,61 +41,33 @@ export interface RetrieveDeps {
   /** Prebuilt session; loaded from the per-index cache when omitted. */
   readonly session?: IndexSession;
   /**
-   * The page the user is reading, when the panel knows it. Pages in the same
-   * section are nudged up — asking from the Asset Hub docs should favour Asset
-   * Hub answers.
-   */
-  readonly currentUrl?: string;
-  /**
    * Restrict results to a single page.
    *
-   * Set when the user picked a refinement chip. Unlike `currentUrl` — a nudge
-   * for a page they happen to be reading — this is a filter, because they named
-   * the document explicitly. It also makes the pick terminal: one page cannot
+   * Set when the user picked a refinement chip, so it filters rather than
+   * nudges: they named the document. It also makes the pick terminal: one page cannot
    * scatter, so `chooseRefinements` returns nothing and the old ask-again loop
    * has no state to re-enter.
    */
   readonly focusUrl?: string;
-  /**
-   * Pages this index has learned are the answer to questions like this one
-   * (prior.ts). Ranking only — never applied to `similarity`.
-   */
-  readonly priors?: PriorIndex;
-  /** Injected so decay is testable without controlling the clock. */
-  readonly now?: number;
-  /**
-   * Text for the *dense* half to embed instead of the raw question — a HyDE
-   * passage, when one was produced. Precomputed by `understand.ts` rather than
-   * generated here: retrieval used to make its own model call mid-search, which
-   * put a network round trip inside a function the perf budget measures and
-   * made the search untestable without a fake generator.
-   */
-  readonly denseText?: string;
-  /**
-   * Cross-encoder that rescores the top candidates (see rerank.ts). Optional:
-   * the weights are an explicit opt-in, and without it first-stage ranking
-   * stands unchanged.
-   */
-  readonly rerank?: Reranker;
 }
 
 export interface RetrieveOptions {
   /** Candidates drawn from each retriever before fusion. */
   readonly topK: number;
   readonly assemble: AssembleOptions;
-  /** Multiplier for a chunk on the same section as the page being read. */
-  readonly sectionBoost: number;
-  /** Pseudo-relevance feedback for the sparse half. Set maxTerms to 0 to disable. */
-  readonly expansion: ExpansionOptions;
-  readonly rerank: RerankOptions;
+  readonly weights: Weights;
+  /**
+   * How much of the dense score is the page title's similarity. A clear gain with
+   * bge-small, a small and uncertain one (+0.017 MRR) with bge-base.
+   */
+  readonly titleWeight: number;
 }
 
 export const DEFAULT_RETRIEVE: RetrieveOptions = {
   topK: 30,
   assemble: DEFAULT_ASSEMBLE,
-  sectionBoost: 1.15,
-  expansion: DEFAULT_EXPANSION,
-  rerank: DEFAULT_RERANK,
+  weights: DEFAULT_WEIGHTS,
+  titleWeight: 0.1,
 };
 
 /**
@@ -110,33 +80,6 @@ export const DEFAULT_RETRIEVE: RetrieveOptions = {
  * retrieval that produces one stays here.
  */
 export type { RetrieveResult };
-
-/**
- * Rescore the head of the ranked list with the cross-encoder.
- *
- * Candidates are keyed by vector id, which is unique per chunk — reranking a
- * list keyed by anything coarser would collapse chunks from the same page.
- */
-async function rerankRanked(
-  rerank: Reranker,
-  query: string,
-  ranked: readonly ScoredChunk[],
-  options: RerankOptions,
-): Promise<ScoredChunk[]> {
-  try {
-    const head = ranked.slice(0, options.topN);
-    if (head.length === 0) return [...ranked];
-    const scores = await rerank(
-      query,
-      head.map((r) => ({ id: r.chunk.vectorId, text: r.chunk.body })),
-    );
-    const withIds = ranked.map((r) => ({ ...r, id: r.chunk.vectorId }));
-    return applyRerank(withIds, scores, options.topN);
-  } catch {
-    // Reranking is an enhancement; losing it must not lose the search.
-    return [...ranked];
-  }
-}
 
 /**
  * Every chunk of one page, ranked ones first.
@@ -182,22 +125,50 @@ function rankMap(ids: readonly number[]): Map<number, number> {
   return m;
 }
 
+/**
+ * Put passages containing a code the question names ahead of the rest.
+ *
+ * "MEETING_LOCKED" reads to the embedder as something about meetings, while the
+ * keyword index knows exactly which pages it is on. Scores stay within 0 to 1.
+ */
+function codesFirst(fused: readonly FusedScore[], withCode: ReadonlySet<number>): readonly FusedScore[] {
+  if (withCode.size === 0) return fused;
+  const scores = new Map(fused.map((f) => [f.id, f.confidence]));
+  const ids = new Set([...scores.keys(), ...withCode]);
+  return [...ids]
+    .map((id) => ({ id, confidence: ((scores.get(id) ?? 0) + (withCode.has(id) ? 1 : 0)) / 2 }))
+    // A page with the code beats one without even when their scores tie at half.
+    .sort((a, b) => b.confidence - a.confidence || Number(withCode.has(b.id)) - Number(withCode.has(a.id)));
+}
+
+/** Blend each passage's cosine with its page title's. Pages without one keep theirs. */
+function withTitles(
+  cosines: Float32Array,
+  query: Float32Array,
+  session: IndexSession,
+  weight: number,
+): Float32Array {
+  const blended = cosines.slice();
+  for (const page of session.byUrl.values()) {
+    const title = page[0]?.titleVector;
+    if (!title) continue;
+    const similarity = dot(title, query);
+    for (const { vectorId } of page) {
+      blended[vectorId] = (1 - weight) * cosines[vectorId]! + weight * similarity;
+    }
+  }
+  return blended;
+}
+
 export async function retrieve(
   deps: RetrieveDeps,
-  query: string,
+  question: string,
   options: RetrieveOptions = DEFAULT_RETRIEVE,
 ): Promise<RetrieveResult> {
   const session = deps.session ?? (await loadSession(deps.db, deps.indexId));
   const { data, dim, count } = session.vectors;
-  if (count === 0) return { articles: [], topScore: 0, denseAvailable: true };
-
-  /**
-   * Dense side: embed the HyDE passage when `understand` produced one, because
-   * a question and the passage answering it don't look alike (see hyde.ts).
-   * Absent — no model, HyDE off, or a rejected generation — means the plain
-   * query, which is the behaviour every caller had before HyDE existed.
-   */
-  const denseText = deps.denseText ?? query;
+  if (count === 0) return { articles: [], topScore: 0, confidence: 0, denseAvailable: true };
+  const query = withoutProductName(question, session.productName);
 
   /**
    * Embedding can fail for reasons that have nothing to do with the query:
@@ -209,105 +180,56 @@ export async function retrieve(
   let q: Float32Array | null = null;
   try {
     const embedded = deps.embedder.embedQuery
-      ? await deps.embedder.embedQuery(denseText)
-      : await deps.embedder.embed([denseText]);
+      ? await deps.embedder.embedQuery(query)
+      : await deps.embedder.embed([query]);
     q = embedded.slice(0, dim);
     normalizeInPlace(q);
   } catch (error) {
     log.warn("dense_unavailable_keyword_fallback", { error: String(error) });
   }
 
-  const dense = q ? cosineTopK(q, data, dim, count, options.topK) : [];
+  const isLive = (id: number): boolean => session.byId.has(id);
+  const cosines = q ? cosineAll(q, data, dim, count) : new Float32Array(0);
+  const dense = q
+    ? topK(withTitles(cosines, q, session, options.titleWeight), options.topK, isLive)
+    : [];
 
-  /**
-   * Sparse side: run once, borrow the vocabulary of the top hits, run again.
-   * BM25 cannot match a term the user didn't type, and users don't type the
-   * docs' nouns — this is where "two way role play" learns "avatar".
-   */
-  const firstPass = session.bm25.search(query, options.topK);
-  const feedback = firstPass
-    .slice(0, options.expansion.feedbackDocs)
-    .map((hit) => session.byId.get(hit.id)?.text ?? "")
-    .filter(Boolean);
-  const expanded = expandQuery(query, feedback, options.expansion);
-  // The expanded query is a *separate* retriever, not a replacement: borrowed
-  // vocabulary must not outvote the words the user actually typed.
-  const sparseExpanded =
-    expanded === query ? [] : session.bm25.search(expanded, options.topK);
+  const sparse = session.bm25.search(query, options.topK);
 
-  const fused = weightedFusion([
-    { results: dense, weight: DENSE_WEIGHT },
-    { results: firstPass, weight: SPARSE_WEIGHT },
-    ...(sparseExpanded.length > 0
-      ? [{ results: sparseExpanded, weight: EXPANDED_WEIGHT }]
-      : []),
-  ]);
+  const withCode = new Set(identifiers(query).flatMap((code) => session.bm25.containing(code)));
+  const fused = codesFirst(
+    weightedFusion([
+      { results: dense, weight: options.weights.dense },
+      { results: sparse, weight: options.weights.sparse },
+    ]),
+    withCode,
+  );
 
   const denseRanks = rankMap(dense.map((d) => d.id));
-  const sparseRanks = rankMap(firstPass.map((s) => s.id));
+  const sparseRanks = rankMap(sparse.map((s) => s.id));
 
-  // Cosine for the dense top-k is already known; anything else we surface gets
-  // measured, never guessed from its rank.
-  const similarity = new Map(dense.map((d) => [d.id, d.score]));
-  const similarityOf = (vectorId: number): number | undefined => {
-    // Without a query vector there is nothing to measure against; the caller
-    // reads `denseAvailable` and skips the cosine floor entirely.
-    if (!q) return undefined;
-    const known = similarity.get(vectorId);
-    if (known !== undefined) return known;
-    if (vectorId < 0 || vectorId >= count) return undefined;
-    const measured = dot(data, q, vectorId * dim, dim);
-    similarity.set(vectorId, measured);
-    return measured;
-  };
-
-  /**
-   * Learned preferences from past picks. Applied to the rank score alongside
-   * the section boost and, like it, never to `similarity` — the refusal floor
-   * must decide on the same absolute cosine whatever the index has learned.
-   */
-  const boosts = deps.priors
-    ? priorBoosts(query, deps.priors, deps.now ?? Date.now())
-    : undefined;
+  // The passage's own cosine, without the title's share. Undefined without a
+  // query vector: there is nothing to measure, and the caller skips the bands.
+  const similarityOf = (vectorId: number): number | undefined => cosines[vectorId];
 
   const ranked: ScoredChunk[] = [];
   for (const { id, confidence } of fused) {
     const chunk = session.byId.get(id);
     if (!chunk) continue;
 
-    let boosted = confidence;
-    if (deps.currentUrl && sameSection(chunk.url, deps.currentUrl)) {
-      boosted = applyBoost(boosted, options.sectionBoost);
-    }
-    const prior = boosts?.get(chunk.url);
-    if (prior !== undefined) boosted = applyBoost(boosted, prior);
-
     ranked.push({
       chunk,
-      rankScore: boosted,
+      rankScore: confidence,
       similarity: similarityOf(id),
       denseRank: denseRanks.get(id),
       sparseRank: sparseRanks.get(id),
     });
   }
-  // The boost can reorder, so sort after applying it.
-  ranked.sort((a, b) => b.rankScore - a.rankScore);
-
-  /**
-   * Second stage. Reordering only — `similarity` is untouched, so the refusal
-   * floor still decides on the same absolute cosine it always did, and a
-   * reranker cannot argue Sherpa into answering something it would refuse.
-   * A failure here (missing weights, a slow load) leaves first-stage order.
-   */
-  const finalOrder = deps.rerank
-    ? await rerankRanked(deps.rerank, query, ranked, options.rerank)
-    : ranked;
-
   /**
    * Scope to the chosen page, if there is one.
    *
    * Taken from the index (`session.byUrl`) rather than by filtering the ranked
-   * candidates. Filtering looks equivalent and isn't: `finalOrder` is the *fused
+   * candidates. Filtering looks equivalent and isn't: `ranked` is the *fused
    * top-k*, so a page whose chunks didn't make that cut would silently fall back
    * to unscoped results — the user picks one document and is answered from a
    * different one, believing they scoped. Reading the page directly means a
@@ -317,10 +239,16 @@ export async function retrieve(
    * document order so the whole page is available to the generator.
    */
   const scoped = deps.focusUrl
-    ? scopeToPage(finalOrder, session.byUrl.get(deps.focusUrl), similarityOf)
-    : finalOrder;
+    ? scopeToPage(ranked, session.byUrl.get(deps.focusUrl), similarityOf)
+    : ranked;
 
   const articles = assembleArticles(scoped, session.byUrl, options.assemble);
   const topScore = articles.reduce((best, a) => Math.max(best, a.similarity ?? 0), 0);
-  return { articles, topScore, denseAvailable: q !== null };
+  const closest = topK(cosines, EVIDENCE_CHUNKS, isLive);
+  const passages = closest.map((c) => session.byId.get(c.id)!);
+  const judged = closest[0]
+    ? answerability(closest[0].score, coverage(query, passages, session.bm25))
+    : 0;
+  const confidence = withCode.size > 0 ? Math.max(judged, CODE_FOUND) : judged;
+  return { articles, topScore, confidence, denseAvailable: q !== null };
 }

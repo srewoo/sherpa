@@ -1,30 +1,33 @@
 /**
- * Tier 0 — Extractive answers (PRD 5.8.1). No model: it surfaces the best
- * passages with their heading path and highlights the sentences that best match
- * the query. Works on every machine, always, and is the honest floor when Nano
- * is unavailable (8.1). Streams like the model tiers so the UI is identical.
+ * Tier 0: search results (PRD 5.8.1). No model, so it does not claim to answer:
+ * it shows the passage that matched on each of the best pages. Works on every
+ * machine and streams like the model tiers, so the panel treats it the same.
  */
 
 import type { AnswerChunk, AnswerGenerator, AnswerRequest, TierAvailability } from "@/domain/generator.js";
-import { tokenize } from "@/retrieval/bm25.js";
+import type { RetrievedArticle, RetrievedChunk } from "@/domain/retrieval.js";
 import { EXTRACTIVE_PACK } from "./context.js";
 
-function splitSentences(text: string): string[] {
-  return (text.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
-}
+/** Long enough for a short procedure, short enough to scan several of. */
+const EXCERPT_CHARS = 480;
 
-/** The sentences of `body` that best overlap the query terms. */
-function bestSentences(body: string, queryTerms: ReadonlySet<string>, limit: number): string[] {
-  return splitSentences(body)
-    .map((sentence) => {
-      const terms = tokenize(sentence);
-      const hits = terms.filter((t) => queryTerms.has(t)).length;
-      return { sentence, hits };
-    })
-    .filter((s) => s.hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-    .slice(0, limit)
-    .map((s) => s.sentence);
+/**
+ * The passage that matched, in the page's own words and order.
+ *
+ * Picking the best-scoring sentences instead lost the numbered steps around
+ * them, which on a help page are usually the answer.
+ */
+export function excerptOf(article: RetrievedArticle): string {
+  const matched = article.chunks.filter((c) => !c.viaNeighbour);
+  const best = matched.reduce<RetrievedChunk | undefined>(
+    (top, c) => (!top || (c.similarity ?? c.score) > (top.similarity ?? top.score) ? c : top),
+    undefined,
+  );
+  const text = (best?.body ?? article.body).trim();
+  if (text.length <= EXCERPT_CHARS) return text;
+  const cut = text.slice(0, EXCERPT_CHARS);
+  const end = Math.max(cut.lastIndexOf("\n"), cut.lastIndexOf(". ") + 1);
+  return `${cut.slice(0, end > EXCERPT_CHARS / 2 ? end : cut.lastIndexOf(" ")).trimEnd()} …`;
 }
 
 export class ExtractiveGenerator implements AnswerGenerator {
@@ -41,13 +44,10 @@ export class ExtractiveGenerator implements AnswerGenerator {
       yield { delta: "I don't have that in this index." };
       return;
     }
-    const terms = new Set(tokenize(req.query));
-    yield { delta: "Here are the most relevant passages from your indexed pages:\n\n" };
+    yield { delta: "These pages match your question best:\n\n" };
     for (let i = 0; i < direct.length; i++) {
-      const chunk = direct[i]!;
-      const picks = bestSentences(chunk.body, terms, 2);
-      const excerpt = picks.length > 0 ? picks.join(" ") : chunk.body.slice(0, 240);
-      yield { delta: `**${chunk.title || chunk.headingPath}** [${i + 1}]\n${excerpt}\n\n` };
+      const article = direct[i]!;
+      yield { delta: `**${article.title || article.headingPath}** [${i + 1}]\n${excerptOf(article)}\n\n` };
     }
   }
 }

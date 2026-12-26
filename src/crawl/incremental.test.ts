@@ -11,9 +11,20 @@ describe("shouldReindex", () => {
   it("reindexes an unknown page", () => {
     expect(shouldReindex(undefined, base)).toBe(true);
   });
-  it("skips when ETag matches, reindexes when it differs", () => {
+  it("skips when the ETag matches", () => {
     expect(shouldReindex({ ...base, etag: "v1" }, { ...base, etag: "v1", htmlHash: "zzz" })).toBe(false);
-    expect(shouldReindex({ ...base, etag: "v1" }, { ...base, etag: "v2" })).toBe(true);
+  });
+  it("lets the content decide when the ETag differs", () => {
+    expect(shouldReindex({ ...base, etag: "v1" }, { ...base, etag: "v2" })).toBe(false);
+    expect(shouldReindex({ ...base, etag: "v1" }, { ...base, etag: "v2", htmlHash: "bbb" })).toBe(true);
+  });
+  it("ignores HTML noise when the extracted text is the same", () => {
+    const stored = { ...base, textHash: "t1" };
+    expect(shouldReindex(stored, { ...base, htmlHash: "bbb", textHash: "t1" })).toBe(false);
+    expect(shouldReindex(stored, { ...base, htmlHash: "bbb", textHash: "t2" })).toBe(true);
+  });
+  it("uses the HTML hash for pages indexed before the text hash existed", () => {
+    expect(shouldReindex(base, { ...base, htmlHash: "bbb", textHash: "t1" })).toBe(true);
   });
   it("falls back to content hash when no validators", () => {
     expect(shouldReindex(base, { ...base, htmlHash: "aaa" })).toBe(false);

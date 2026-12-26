@@ -33,6 +33,8 @@ describe("gap logic", () => {
   it("exports CSV and Markdown", () => {
     const rows = buildGapReport(clusterFailures([{ query: "reset password", topScore: 0.1, answered: false }]));
     expect(toCSV(rows)).toContain("topic,count,avg_score,examples");
+    const hostile = [{ topic: '=HYPERLINK("http://x")', count: 1, avgScore: 0, examples: ["@a"] }];
+    expect(toCSV(hostile)).toContain(`"'=HYPERLINK(""http://x"")",1,0.000,"'@a"`);
     expect(toMarkdown(rows)).toContain("| Topic | Asks | Avg score |");
   });
 });

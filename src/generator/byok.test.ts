@@ -214,25 +214,6 @@ describe("the provider breaker", () => {
     expect(fetchImpl.mock.calls.length).toBe(calls);
   });
 
-  it("keeps query understanding working when the answer path is broken", async () => {
-    // A context-length rejection on answering says nothing about a one-line
-    // rewrite, so the two must not share a breaker.
-    const fetchImpl = vi.fn((req: Request) => {
-      const body = String((req as unknown as { bodyUsed?: boolean }) && "");
-      void body;
-      return Promise.resolve(new Response("upstream down", { status: 503 }));
-    });
-    const gen = new ByokGenerator(CFG, {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-      retry: { ...fastRetry, attempts: 1 },
-    });
-    for (let i = 0; i < CB_FAILURE_THRESHOLD; i += 1) {
-      await collect(gen.answer({ query: "q", context: ARTICLES })).catch(() => {});
-    }
-    const before = fetchImpl.mock.calls.length;
-    await gen.complete("rewrite this").catch(() => {});
-    expect(fetchImpl.mock.calls.length).toBeGreaterThan(before);
-  });
 });
 
 describe("usage accounting", () => {

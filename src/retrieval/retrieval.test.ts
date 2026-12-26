@@ -27,8 +27,8 @@ describe("bm25", () => {
     expect(idx.search("kubernetes helm chart", 3)).toEqual([]);
   });
 
-  it("tokenizes to lowercase alphanumerics, dropping single chars", () => {
-    expect(tokenize("Rotate-API_key v2!")).toEqual(["rotate", "api", "key", "v2"]);
+  it("tokenizes to lowercase alphanumerics, dropping single chars and keeping codes whole", () => {
+    expect(tokenize("Rotate-API_key v2!")).toEqual(["rotate", "api", "key", "v2", "api_key"]);
   });
 });
 
@@ -87,6 +87,6 @@ describe("retrieve (hybrid)", () => {
   it("returns empty for an index with no vectors", async () => {
     const db = await freshDb();
     const res = await retrieve({ db, indexId: "empty", embedder: embedderFor([1, 0, 0, 0]) }, "q");
-    expect(res).toEqual({ articles: [], topScore: 0, denseAvailable: true });
+    expect(res).toEqual({ articles: [], topScore: 0, confidence: 0, denseAvailable: true });
   });
 });

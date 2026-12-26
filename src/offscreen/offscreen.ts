@@ -213,7 +213,7 @@ chrome.runtime.onMessage.addListener((incoming: unknown) => {
        * follow-up feature was inert in the shipped extension while its unit
        * tests passed. Destructured now, along with the new `focusUrl`.
       */
-      const { requestId, indexId, query, currentUrl, recentQuestions, focusUrl, pickedFor, settings } = raw;
+      const { requestId, indexId, query, recentQuestions, focusUrl, pickedFor, settings } = raw;
       const abort = new AbortController();
       inFlight.set(requestId, abort);
       // `sendMessage` is asynchronous. Preserve source/delta/refusal/done
@@ -238,7 +238,6 @@ chrome.runtime.onMessage.addListener((incoming: unknown) => {
             emit,
             recentQuestions: recentQuestions ?? [],
             signal: abort.signal,
-            ...(currentUrl ? { currentUrl } : {}),
             ...(focusUrl ? { focusUrl } : {}),
             ...(pickedFor ? { pickedFor } : {}),
             ...(settings ? { settings } : {}),

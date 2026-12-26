@@ -96,11 +96,8 @@ describe("CircuitBreaker", () => {
 });
 
 describe("providerBreakerName", () => {
-  it("keeps answering and query-understanding apart per provider", () => {
-    expect(providerBreakerName("openai", "answer")).toBe("llm:answer:openai");
-    expect(providerBreakerName("openai", "complete")).not.toBe(
-      providerBreakerName("openai", "answer"),
-    );
+  it("keeps providers apart", () => {
+    expect(providerBreakerName("openai")).not.toBe(providerBreakerName("gemini"));
   });
 });
 

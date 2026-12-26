@@ -46,13 +46,16 @@ export default defineManifest({
    * `alarms` + `idle` back the scheduled refresh (5.6.6): the alarm asks "is
    * anything due?" on a short cycle, and idle state decides whether the machine
    * is free enough to act on the answer. Neither can read page content.
+   *
+   * No `tabs`: it adds a "read your browsing history" warning at install, and
+   * Chrome already reports a tab's URL for hosts the user has granted, which are
+   * the only ones the section boost can use.
    */
   permissions: [
     "storage",
     "unlimitedStorage",
     "sidePanel",
     "offscreen",
-    "tabs",
     "scripting",
     "alarms",
     "idle",
@@ -78,18 +81,13 @@ export default defineManifest({
    * onnxruntime-web compiles the embedding model to WebAssembly, which MV3's
    * default CSP blocks outright. `wasm-unsafe-eval` is the narrow opt-in for
    * that and grants nothing else; script-src stays 'self', so no remote code
-   * can load (5.10.1). The WASM binaries and model weights are bundled under
-   * web_accessible_resources rather than fetched from a CDN.
+   * can load (5.10.1). The WASM binaries and model weights are bundled, and not
+   * web-accessible: only extension pages load them, and exposing them would let
+   * any site detect that Sherpa is installed.
    */
   content_security_policy: {
     extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
   },
-  web_accessible_resources: [
-    {
-      resources: ["ort/*", "models/*"],
-      matches: ["<all_urls>"],
-    },
-  ],
   commands: {
     "open-sherpa": {
       suggested_key: { default: "Ctrl+Shift+K", mac: "Command+Shift+K" },

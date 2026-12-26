@@ -85,7 +85,6 @@ const schemas = {
     // it here would turn a guard into a second, silent place that decides what
     // counts as a question.
     query: z.string(),
-    currentUrl: z.string().optional(),
     recentQuestions: z.array(z.string()).optional(),
     focusUrl: z.string().optional(),
     pickedFor: z.string().optional(),

@@ -6,12 +6,9 @@
  * only run in a browser signed in to that site. An export captures the result;
  * this puts it back.
  *
- * What it does *not* import is the vectors. The export carries text only, and
- * embeddings are recomputed here with whatever model is currently selected —
- * which is the point rather than an omission: vectors from different models
- * aren't comparable, so importing them would either pin the index to the
- * exporting machine's model or produce an index that silently returns nonsense
- * (5.5.1). Re-embedding is also the only slow part, so progress is reported.
+ * Embedding is the slow part, so exported vectors are reused when they came from
+ * the model selected here. Vectors from different models aren't comparable
+ * (5.5.1), so any other export is re-embedded from its text.
  *
  * Uses: restoring an index after a wipe or a failed re-crawl, moving one to
  * another machine, and putting the same corpus in front of several people
@@ -19,8 +16,8 @@
  */
 
 import type { SherpaDatabase } from "@/storage/db.js";
-import type { StoredChunk, IndexMeta } from "@/domain/records.js";
-import { SCHEMA_VERSION } from "@/domain/records.js";
+import type { IndexMeta } from "@/domain/records.js";
+import { INDEX_FORMAT, SCHEMA_VERSION } from "@/domain/records.js";
 import { parseCrawlConfig } from "@/domain/config.js";
 import { indexRepo } from "@/storage/indexRepo.js";
 import { chunkStore } from "@/storage/chunks.js";
@@ -28,7 +25,9 @@ import { vectorStore } from "@/storage/vectors.js";
 import { bm25Store } from "@/storage/bm25Store.js";
 import { estimateIndexBytes } from "@/storage/quota.js";
 import { getEmbedder } from "@/embed/embedder.js";
-import type { CorpusExport } from "@/storage/corpusExport.js";
+import { unpackVectors } from "@/embed/quantize.js";
+import { withTitleVectors } from "@/embed/titles.js";
+import { chunksFromExport, type CorpusExport } from "@/storage/corpusExport.js";
 
 export interface ImportProgress {
   readonly phase: "reading" | "embedding" | "indexing" | "done" | "error";
@@ -60,6 +59,21 @@ export function importIndexId(corpus: CorpusExport): string {
   return corpus.indexId || `${corpus.host}-import`;
 }
 
+/** The export's own vectors, when this device can search with them as they are. */
+export function reusableVectors(
+  corpus: CorpusExport,
+  embedder: { readonly modelId: string; readonly dim: number },
+): Float32Array | undefined {
+  const { vectors } = corpus;
+  // An older format is re-split on import, so its rows no longer line up.
+  if ((corpus.format ?? 1) < INDEX_FORMAT) return undefined;
+  if (!vectors || corpus.embeddingModel !== embedder.modelId || vectors.dim !== embedder.dim) {
+    return undefined;
+  }
+  const rows = unpackVectors(vectors);
+  return rows.length === corpus.chunks.length * vectors.dim ? rows : undefined;
+}
+
 export async function importCorpus(
   db: SherpaDatabase,
   corpus: CorpusExport,
@@ -68,10 +82,9 @@ export async function importCorpus(
 ): Promise<void> {
   const host = corpus.host;
   const indexId = importIndexId(corpus);
-  const total = corpus.chunks.length;
 
   try {
-    post({ phase: "reading", done: 0, total, host });
+    post({ phase: "reading", done: 0, total: corpus.chunks.length, host });
 
     const embedder = await getEmbedder();
 
@@ -80,23 +93,12 @@ export async function importCorpus(
     // which vectors belonged to which.
     await indexRepo.clearContent(db, indexId);
 
-    const chunks: StoredChunk[] = corpus.chunks.map((c, i) => ({
-      indexId,
-      // Renumbered from zero: vector ids are positions in this index's shard
-      // array, so they must be dense and start at 0 regardless of what the
-      // exporting index happened to use.
-      vectorId: i,
-      text: c.text,
-      body: c.body,
-      url: c.url,
-      anchor: undefined,
-      headingPath: c.headingPath,
-      position: c.position,
-      title: c.title,
-      contentHash: c.contentHash,
-    }));
+    const chunks = await withTitleVectors(chunksFromExport(corpus, indexId), embedder);
+    const total = chunks.length;
 
-    for (let start = 0; start < chunks.length; start += EMBED_BATCH) {
+    const ready = reusableVectors(corpus, embedder);
+    if (ready) await vectorStore.append(db, indexId, ready, embedder.dim);
+    for (let start = ready ? chunks.length : 0; start < chunks.length; start += EMBED_BATCH) {
       const batch = chunks.slice(start, start + EMBED_BATCH);
       const flat = await embedder.embed(batch.map((c) => c.text));
       await vectorStore.append(db, indexId, flat, embedder.dim);
@@ -132,6 +134,7 @@ export async function importCorpus(
       // Stamped with the model that just ran, not the one that exported —
       // these are the vectors actually in the store.
       embeddingModel: embedder.modelId,
+      format: INDEX_FORMAT,
       // A config keeps Refresh working on an imported index. Exports written
       // before the config was carried fall back to a plain crawl of the root.
       config: corpus.config ?? existing?.config ?? parseCrawlConfig({ root: corpus.root }),
@@ -143,7 +146,7 @@ export async function importCorpus(
     post({
       phase: "error",
       done: 0,
-      total,
+      total: corpus.chunks.length,
       host,
       error: error instanceof Error ? error.message : "import failed",
     });

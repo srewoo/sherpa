@@ -5,7 +5,6 @@
  */
 
 import type { SherpaDatabase } from "@/storage/db.js";
-import type { RetrievedArticle } from "@/domain/retrieval.js";
 import type { PanelEvent } from "@/shared/answer.js";
 import { articleToSource } from "@/shared/answer.js";
 import { getEmbedder } from "@/embed/embedder.js";
@@ -13,55 +12,22 @@ import { retrieve } from "@/retrieval/retrieve.js";
 import { answerQuery } from "@/generator/answerService.js";
 import { selectGenerator } from "@/generator/select.js";
 import { ExtractiveGenerator } from "@/generator/extractive.js";
-import { understand } from "@/retrieval/understand.js";
 import { resolveFollowUp } from "@/retrieval/followUp.js";
-import { deriveFacet } from "@/retrieval/facet.js";
-import { loadPriors, invalidatePriors } from "@/retrieval/prior.js";
 import { resultCache, cacheKey } from "@/retrieval/cache.js";
-import { createReranker, type Reranker } from "@/retrieval/rerank.js";
 import { loadSettings, type Settings } from "@/settings/settings.js";
 import { queryLogStore } from "@/gap/queryLog.js";
 import { indexRepo } from "@/storage/indexRepo.js";
-import { floorsForIndex, rerankForIndex } from "@/retrieval/calibrate.js";
 import { classifyIntent } from "@/retrieval/intent.js";
 import { answerCacheStore, answerKey, settingsFingerprint } from "@/storage/answerCache.js";
 import { recordSpend } from "@/generator/spendStore.js";
 import type { WireSource } from "@/shared/answer.js";
 
-/**
- * The cross-encoder, cached across queries. `null` once a load has failed, so a
- * missing model costs one attempt rather than one per question.
- */
-let rerankerCache: Promise<Reranker> | null | undefined;
-
-async function getReranker(): Promise<Reranker | undefined> {
-  if (rerankerCache === null) return undefined;
-  rerankerCache ??= createReranker();
-  try {
-    return await rerankerCache;
-  } catch {
-    rerankerCache = null;
-    return undefined;
-  }
-}
-
-/**
- * One question, as a named bag rather than nine positional arguments.
- *
- * It reached nine — `db, indexId, query, emit, currentUrl, recentQuestions,
- * focusUrl, pickedFor, provided` — and the message handler that builds the call
- * was already a line long enough to hide a transposition. Two of these are
- * `string | undefined` and adjacent (`focusUrl`, `pickedFor`), which is the
- * shape where a silent swap costs a day: retrieval would scope to a question
- * and learn a prior for a URL, and every individual piece would still typecheck.
- */
+/** One question. A named bag, so two optional strings cannot be swapped silently. */
 export interface QueryJob {
   readonly db: SherpaDatabase;
   readonly indexId: string;
   readonly query: string;
   readonly emit: (event: PanelEvent) => void;
-  /** The page the user is reading, for the section boost (PRD 5.7). */
-  readonly currentUrl?: string;
   /**
    * Earlier questions in this conversation, most recent first. Retrieval uses
    * them to resolve a follow-up against the turn it depends on.
@@ -69,7 +35,7 @@ export interface QueryJob {
   readonly recentQuestions?: readonly string[];
   /** Set when the question came from a refinement chip naming an exact page. */
   readonly focusUrl?: string;
-  /** The question that pick answered, for the learned prior (prior.ts). */
+  /** The question to answer from the picked page; `query` is then only its label. */
   readonly pickedFor?: string;
   /**
    * Settings as the panel read them.
@@ -114,7 +80,6 @@ export async function runQuery(job: QueryJob): Promise<void> {
     indexId,
     query,
     emit,
-    currentUrl,
     recentQuestions = [],
     focusUrl,
     pickedFor,
@@ -125,8 +90,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
    * The cheap exit, taken before anything is loaded.
    *
    * Deliberately the first statement in the function: everything below it —
-   * the embedder, the index session, the priors, the reranker, a BYOK round
-   * trip for query rewriting — is work that a greeting has no use for. The gate
+   * the embedder, the index session, a provider call — is work that a greeting has no use for. The gate
    * is a conservative whitelist and never fires on anything punctuated as a
    * question; see `retrieval/intent.ts` for why it is not a classifier.
    *
@@ -152,15 +116,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
    */
   const { generator, notice } = await selectGenerator(settings.answer, {
     ...(signal ? { signal } : {}),
-    /**
-     * Every paid call is counted, including the ones the user never sees.
-     *
-     * Query rewriting and HyDE each add a provider call per question and are
-     * switched on in Settings with no hint that they cost anything; attributing
-     * them here is what closes the gap between "three answers today" and a bill
-     * for nine calls. Fire-and-forget — a counter that can fail an answer would
-     * be a worse bug than the one it reports on.
-     */
+    // Fire-and-forget: a counter must never be able to fail an answer.
     onUsage: (usage) => {
       void recordSpend(settings.answer.model ?? "unknown", usage);
     },
@@ -169,9 +125,9 @@ export async function runQuery(job: QueryJob): Promise<void> {
   /**
    * Index metadata is read before the embedder, not after.
    *
-   * It used to be loaded alongside the priors, well past the point where the
-   * 33 MB of ONNX weights had already been pulled in. The answer cache needs
-   * `lastIndexedAt` and the effective floors to build its key, and a cache hit
+   * It used to be loaded well past the point where the
+   * 110 MB of ONNX weights had already been pulled in. The answer cache needs
+   * `lastIndexedAt` to build its key, and a cache hit
    * that has loaded the embedder first has saved a model call and nothing else
    * — on the extractive tier, where there is no model call, it would have saved
    * nothing at all. One keyed IDB read is a fair price for skipping everything.
@@ -179,17 +135,15 @@ export async function runQuery(job: QueryJob): Promise<void> {
   /**
    * What the model is actually asked.
    *
-   * On a pick, `query` is the chip's *label* — with a facet chip that is a bare
-   * axis value like "Zoom". Generating against it would prompt the model to
-   * answer the single word "Zoom", and the transcript would show that as the
-   * question. The user's real question is the one the chip was offered under,
+   * On a pick, `query` is the chip's *label*, a page title. Generating against
+   * it would answer the title rather than the question. The user's real question is the one the chip was offered under,
    * so it is what gets answered; the label stays on screen as the visible turn,
    * which is how the conversation reads naturally.
    */
   const asked = pickedFor ?? query;
 
   const meta = await indexRepo.get(db, indexId);
-  const floors = floorsForIndex(meta?.floors, settings.floors, settings.floorsOverride);
+  const { floors } = settings;
 
   /**
    * The persistent answer cache: a repeat question costs nothing.
@@ -213,15 +167,14 @@ export async function runQuery(job: QueryJob): Promise<void> {
         settingsFingerprint: settingsFingerprint({
           refuseFloor: floors.refuse,
           confidentFloor: floors.confident,
-          rerank: rerankForIndex(meta.rerank, settings.rerank),
-          hyde: settings.hyde,
-          rewriteQueries: settings.rewriteQueries,
         }),
       }
     : undefined;
   const cacheId = cacheKeyParts ? answerKey(cacheKeyParts) : undefined;
 
-  if (settings.cacheAnswers && cacheId) {
+  // An answer from half a site would outlive the crawl that completes it.
+  const cacheAnswers = settings.cacheAnswers && meta?.partial !== true;
+  if (cacheAnswers && cacheId) {
     const hit = await answerCacheStore.get(db, cacheId);
     if (hit) {
       emit({
@@ -259,140 +212,36 @@ export async function runQuery(job: QueryJob): Promise<void> {
 
   const embedder = await getEmbedder();
 
-  /**
-   * The model that runs query understanding: whichever tier is answering.
-   *
-   * Both features used to call `nanoComplete` directly, so with a BYOK key
-   * configured and Chrome's Nano unavailable — the usual case — HyDE and query
-   * rewriting silently did nothing at all. Two switches the user had turned on,
-   * with no effect and no way to tell. Routing them through the selected
-   * generator makes them work for BYOK; the Extractive tier has no model and
-   * omits `complete`, so they correctly stay off there rather than pretending.
-   */
-  const complete = generator.complete?.bind(generator);
-
-  // Cheap and cached; a failed read yields no priors rather than no search.
-  // `meta` was already read above, for the cache key.
-  const priors = await loadPriors(db, indexId);
-
-  /**
-   * Loaded once per offscreen document, and only if this index asked for it.
-   * A missing model is the normal case — the weights are an opt-in fetch — so
-   * failure here is "reranking is off", not an error.
-   */
-  const rerank = rerankForIndex(meta?.rerank, settings.rerank)
-    ? await getReranker()
-    : undefined;
-
-  /**
-   * Query understanding: follow-up resolution, rewriting and HyDE, resolved in
-   * one place and at most one model call (see understand.ts).
-   *
-   * A chip pick skips it entirely. The user named a page; there is nothing left
-   * to disambiguate, and letting a model rewrite a title it is about to be
-   * scoped to anyway is pure risk on the critical path.
-   */
-
-  /** One search, cached. Split out so it can be started speculatively. */
-  const runRetrieve = async (search: string, denseText?: string) => {
-    const key = cacheKey({
-      indexId,
-      search,
-      ...(denseText ? { denseText } : {}),
-      ...(currentUrl ? { currentUrl } : {}),
-      ...(focusUrl ? { focusUrl } : {}),
-      reranked: rerank !== undefined,
-    });
-    const cached = resultCache.get(key);
-    if (cached) return cached;
-
-    const result = await retrieve(
-      {
-        db,
-        indexId,
-        embedder,
-        ...(currentUrl ? { currentUrl } : {}),
-        ...(denseText ? { denseText } : {}),
-        ...(rerank ? { rerank } : {}),
-        ...(focusUrl ? { focusUrl } : {}),
-        // Skipped on a pick: the result is already scoped to one page, and a
-        // learned nudge cannot reorder a list of one.
-        ...(!focusUrl && priors.length > 0 ? { priors } : {}),
-      },
-      search,
-    );
-    resultCache.set(key, result);
-    return result;
-  };
-
-  /**
-   * Speculative retrieval.
-   *
-   * Query understanding needs a model, and with BYOK that is a network round
-   * trip sitting in front of every search — retrieval itself is ~25 ms, so the
-   * model call dominates time-to-first-token while the index sits idle. But
-   * most rewrites change nothing: `rejectionReason` discards anything risky and
-   * a well-formed question is returned unchanged, so the plan usually *is* the
-   * resolved text.
-   *
-   * So search on the resolved text immediately, in parallel. If the plan lands
-   * on the same string with no HyDE passage, that result is already correct and
-   * the model call cost nothing. Otherwise it is discarded and the real search
-   * runs — no worse than before, because that search could not have started any
-   * earlier anyway.
-   *
-   * Only when a model call will actually happen; otherwise `understand` returns
-   * without awaiting anything and there is nothing to overlap.
-   */
-  const resolved = resolveFollowUp(query, recentQuestions);
-  const willCallModel = !focusUrl && complete !== undefined && (settings.rewriteQueries || settings.hyde);
-  const speculative = willCallModel ? runRetrieve(resolved) : undefined;
-  // A rejected speculation must not surface as an unhandled rejection; the
-  // awaited path re-runs and reports the real error.
-  speculative?.catch(() => {});
-
-  const plan = focusUrl
-    ? { search: asked, source: "raw" as const }
-    : await understand(query, recentQuestions, {
-        ...(complete ? { complete } : {}),
-        rewriteQueries: settings.rewriteQueries,
-        hyde: settings.hyde,
-      });
-
-  const retrieval =
-    speculative && plan.search === resolved && !plan.denseText
-      ? speculative
-      : runRetrieve(plan.search, plan.denseText);
+  // A pick names a page, so there is no reference left to resolve.
+  const search = focusUrl ? asked : resolveFollowUp(query, recentQuestions);
+  const key = cacheKey({
+    indexId,
+    search,
+    ...(focusUrl ? { focusUrl } : {}),
+  });
 
   const deps = {
-    // Retrieval searches the planned text; the user's own words are what the
-    // model answers and what the UI shows.
-    retrieve: (_q: string) => retrieval,
+    // Searches the resolved text; the user's own words are what the model
+    // answers and what the UI shows.
+    retrieve: async (_q: string) => {
+      const cached = resultCache.get(key);
+      if (cached) return cached;
+      const result = await retrieve(
+        {
+          db,
+          indexId,
+          embedder,
+          ...(focusUrl ? { focusUrl } : {}),
+        },
+        search,
+      );
+      resultCache.set(key, result);
+      return result;
+    },
     generator,
     // Suspends the refusal floor for a page the user explicitly chose — see
     // AnswerServiceDeps.focused.
     ...(focusUrl ? { focused: true } : {}),
-    /**
-     * Names the axis the alternatives differ along. Only when a model exists —
-     * the Extractive tier falls back to plain title chips, which is weaker but
-     * never blocks and never invents.
-     */
-    ...(complete
-      ? {
-          deriveFacet: (q: string, articles: readonly RetrievedArticle[]) =>
-            deriveFacet(q, articles, complete),
-        }
-      : {}),
-    /**
-     * The index's own measured bands, not the global constant.
-     *
-     * A cosine threshold depends on the model and the corpus together — the
-     * shipped 0.45 sat below every score three real help centres produced for
-     * unanswerable questions, so nothing could ever be refused. An index
-     * calibrated at crawl time knows better than a constant does; Settings
-     * still wins when the user has tuned it by hand, and an index built before
-     * calibration existed falls back to Settings unchanged.
-     */
     floors,
     /**
      * The tier that cannot decline, held in reserve.
@@ -437,7 +286,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
     }
     if (event.kind === "sources") {
       answered = true;
-      topScore = event.topScore;
+      topScore = event.confidence;
       const wire = event.sources.map(articleToSource);
       cacheable = {
         tier: event.tier,
@@ -456,7 +305,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
       });
     } else if (event.kind === "refine") {
       refined = true;
-      emit({ kind: "refine", options: event.options, ...(event.facet ? { facet: event.facet } : {}) });
+      emit(event);
     } else if (event.kind === "refusal") {
       // A model-declined refusal arrives *after* its sources, which already set
       // `answered`. Left alone, the gap report would count a turn the user saw
@@ -464,7 +313,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
       // see, since strong retrieval the model still couldn't use is the sharpest
       // available signal that a page is missing or unclear.
       answered = false;
-      topScore = event.topScore;
+      topScore = event.confidence;
       emit({
         kind: "refusal",
         nearest: event.nearest.map(articleToSource),
@@ -493,7 +342,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
    *
    * `pickedUrl` is the more valuable half: a chip click is the user labelling
    * which document answered their question, which is a relevance judgement no
-   * amount of tuning can synthesise. See retrieval/prior.ts.
+   * amount of tuning can synthesise.
    */
   /**
    * Cache the finished answer, if there is one worth keeping.
@@ -504,7 +353,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
    * no body is not an answer, and caching one would serve a blank turn for a
    * week.
    */
-  if (settings.cacheAnswers && cacheId && cacheable && cacheable.text.trim() !== "") {
+  if (cacheAnswers && cacheId && cacheable && cacheable.text.trim() !== "") {
     await answerCacheStore.put(db, {
       key: cacheId,
       indexId,
@@ -530,13 +379,4 @@ export async function runQuery(job: QueryJob): Promise<void> {
     ...(pickedFor ? { pickedFor } : {}),
     at: Date.now(),
   });
-
-  // A new label changes the priors, and dropping them is cheap — they are held
-  // apart from the session cache precisely so this can happen on every pick
-  // without rebuilding the vector matrix.
-  if (focusUrl) {
-    invalidatePriors(indexId);
-    // Cached results were ranked without this label, so they are now stale.
-    resultCache.clear(indexId);
-  }
 }

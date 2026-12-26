@@ -26,19 +26,8 @@ export const CB_RECOVERY_WINDOW_MS = 60_000;
 /** How long the circuit stays open before one call is allowed through. */
 export const CB_HALF_OPEN_AFTER_MS = 30_000;
 
-export type BreakerRole = "answer" | "complete";
-
-/**
- * Roles are kept apart on purpose.
- *
- * Query understanding (`complete`) and answering hit the same provider with
- * very different requests: a rewrite is tiny, an answer carries several
- * thousand tokens of context. A context-length rejection on the answer path
- * says nothing about whether a rewrite would work, and letting it block
- * rewriting would silently switch off two settings the user turned on.
- */
-export function providerBreakerName(provider: ByokProvider, role: BreakerRole): string {
-  return `llm:${role}:${provider}`;
+export function providerBreakerName(provider: ByokProvider): string {
+  return `llm:${provider}`;
 }
 
 export class CircuitOpenError extends Error {

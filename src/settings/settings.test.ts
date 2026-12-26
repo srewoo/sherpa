@@ -1,5 +1,6 @@
+import "fake-indexeddb/auto";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { loadSettings } from "./settings.js";
+import { loadSettings, saveSettings } from "./settings.js";
 
 /** A minimal chrome.storage.local stub — the only API loadSettings touches. */
 function stubStorage(data: Record<string, unknown>): void {
@@ -64,5 +65,48 @@ describe("answer settings are validated, not asserted", () => {
   it("defaults cleanly when nothing has been saved", async () => {
     stubStorage({});
     expect((await loadSettings()).answer).toEqual({ mode: "auto" });
+  });
+});
+
+describe("the API key at rest", () => {
+  const answer = { mode: "byok", provider: "openai", model: "m", apiKey: "sk-secret" } as const;
+
+  function liveStorage(initial: Record<string, unknown> = {}): Record<string, unknown> {
+    const data = { ...initial };
+    (globalThis as Record<string, unknown>)["chrome"] = {
+      storage: {
+        local: {
+          get: async () => structuredClone(data),
+          set: async (patch: Record<string, unknown>) => void Object.assign(data, patch),
+        },
+      },
+    };
+    return data;
+  }
+
+  it("is never written in plain text, and reads back intact", async () => {
+    const data = liveStorage();
+    await saveSettings({ answer });
+    expect(JSON.stringify(data)).not.toContain("sk-secret");
+    expect((await loadSettings()).answer).toEqual(answer);
+  });
+
+  it("is encrypted on first read when an older version left it in plain text", async () => {
+    const data = liveStorage({ answer });
+    expect((await loadSettings()).answer.apiKey).toBe("sk-secret");
+    expect(JSON.stringify(data)).not.toContain("sk-secret");
+  });
+
+  it("counts as missing when it cannot be decrypted", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    liveStorage({ answer: { mode: "byok", provider: "openai", sealedKey: { iv: "AAAA", data: "AAAA" } } });
+    expect((await loadSettings()).answer.apiKey).toBeUndefined();
+  });
+
+  it("can be cleared", async () => {
+    liveStorage();
+    await saveSettings({ answer });
+    await saveSettings({ answer: { ...answer, apiKey: "" } });
+    expect((await loadSettings()).answer.apiKey ?? "").toBe("");
   });
 });

@@ -1,13 +1,14 @@
 /**
- * The embedding models Sherpa ships (PRD 5.5.1).
+ * The embedding model Sherpa ships (PRD 5.5.1).
  *
- * Both are bundled, so switching is offline and instant. Both are 384-dimension
- * so the sharded storage layout (5.5.2) is identical either way — but vectors
- * from different models are *not* comparable, so an index records which one
- * built it and must be rebuilt to change.
+ * One, because every extra model adds to the package and is a way for an index
+ * and its questions to disagree. bge-base replaced bge-small because it finds
+ * reworded questions more often (hit@3 on the benchmark: 72% against 61% on the
+ * tuning questions, 60% against 52% held out). It indexes 3.5 times slower and
+ * adds 54 MB to the package. snowflake-arctic-embed-s was level with bge-small.
  *
- * Adding a model here means adding its weights under public/models/ (see
- * scripts/fetch-model.mjs) and keeping `dim` equal to EMBED_DIM.
+ * Vectors from different models are not comparable, so an index records which
+ * one built it and has to be rebuilt when this changes.
  */
 
 export type PoolingStrategy = "cls" | "mean";
@@ -29,22 +30,13 @@ export interface EmbeddingModelSpec {
 
 export const EMBEDDING_MODELS: readonly EmbeddingModelSpec[] = [
   {
-    id: "Xenova/bge-small-en-v1.5",
-    label: "BGE Small EN v1.5",
-    description: "Default. Strongest retrieval quality of the two; a little slower to index.",
-    dim: 384,
+    id: "Xenova/bge-base-en-v1.5",
+    label: "BGE Base EN v1.5",
+    description: "Runs entirely on this device.",
+    dim: 768,
     pooling: "cls",
     queryPrefix: "Represent this sentence for searching relevant passages: ",
-    sizeMB: 33,
-  },
-  {
-    id: "Xenova/all-MiniLM-L6-v2",
-    label: "MiniLM L6 v2",
-    description: "Faster and smaller. Weaker on paraphrased questions — good for very large sites.",
-    dim: 384,
-    pooling: "mean",
-    queryPrefix: "",
-    sizeMB: 23,
+    sizeMB: 110,
   },
 ];
 

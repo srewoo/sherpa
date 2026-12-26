@@ -9,10 +9,21 @@ const K1 = 1.5;
 const B = 0.75;
 
 export function tokenize(text: string): string[] {
-  return text
+  const words = text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length > 1);
+  return [...words, ...identifiers(text)];
+}
+
+/**
+ * Codes and setting names, kept whole: "root_folder_id", "MEETING_LOCKED".
+ *
+ * Split into words they become "root", "folder" and "id", each of them common,
+ * and the one page that documents the setting is lost among the rest.
+ */
+export function identifiers(text: string): string[] {
+  return (text.match(/[A-Za-z0-9]+(?:_+[A-Za-z0-9]+)+/g) ?? []).map((t) => t.toLowerCase());
 }
 
 export interface Bm25Doc {
@@ -84,6 +95,20 @@ export class Bm25Index {
 
   static fromSnapshot(snapshot: Bm25Snapshot): Bm25Index {
     return new Bm25Index([], snapshot);
+  }
+
+  /** Every document holding this exact term. */
+  containing(term: string): number[] {
+    return (this.postings.get(term) ?? []).map((p) => p.id);
+  }
+
+  /** Every indexed term with the number of documents holding it. */
+  *vocabulary(): IterableIterator<readonly [string, number]> {
+    for (const [term, list] of this.postings) yield [term, list.length];
+  }
+
+  get size(): number {
+    return this.n;
   }
 
   private idf(term: string): number {

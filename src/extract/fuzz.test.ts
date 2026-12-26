@@ -134,25 +134,11 @@ describe("chunkPage on hostile blocks", () => {
      * truncated by the embedder, so the vector describes a prefix while the
      * stored text describes the whole passage — a retrieval bug that shows up
      * as "the right page ranked badly" and is close to impossible to trace.
-     *
-     * Code, tables and lists are deliberately atomic and are never split, so a
-     * page containing an oversized one is exempt. Exemption is decided from the
-     * block *types* on the page rather than by looking for a block's text
-     * inside a draft: a table is rendered as pipe markdown, so its raw text is
-     * not a substring of the chunk it became, and a substring test silently
-     * exempts nothing while appearing to work.
      */
-    const hasOversizedAtomic = page.blocks.some(
-      (b) =>
-        (b.type === "code" || b.type === "table" || b.type === "list") &&
-        estimateTokens(b.text) > DEFAULT_CHUNK_OPTIONS.maxTokens,
-    );
-    if (!hasOversizedAtomic) {
-      for (const draft of drafts) {
-        // Doubled, because overlap and the heading path are added on top of the
-        // packing target and are legitimately not counted by it.
-        expect(estimateTokens(draft.body)).toBeLessThanOrEqual(DEFAULT_CHUNK_OPTIONS.maxTokens * 2);
-      }
+    for (const draft of drafts) {
+      // Doubled, because overlap and the heading path are added on top of the
+      // packing target and are legitimately not counted by it.
+      expect(estimateTokens(draft.body)).toBeLessThanOrEqual(DEFAULT_CHUNK_OPTIONS.maxTokens * 2);
     }
   });
 

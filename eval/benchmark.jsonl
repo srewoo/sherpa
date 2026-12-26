@@ -1,0 +1,339 @@
+// Sherpa benchmark. Articles were drawn by seeded random sample from each corpus;
+// questions were written by Claude in a user's words, not taken from tickets.
+// They test paraphrase, but replace them with real queries as those become available.
+// Extra answerUrls came from judging pooled results of several rankers by page content.
+// tune is for tuning. heldout was written before any result on it was seen; report it, never tune on it.
+// codes are identifiers that occur on exactly one page, picked at random by script.
+{"site": "help.egain.com", "split": "tune", "question": "let agents from another department work with someone on my team", "answerUrls": ["https://help.egain.com/help/administration/user_share.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "put several agents together so I can manage their permissions at once", "answerUrls": ["https://help.egain.com/help/administration/user_group_create.htm", "https://help.egain.com/help/administration/user_group_create_business_partition.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "get rid of a routing queue we no longer use", "answerUrls": ["https://help.egain.com/help/administration/queue_delete.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "nest one team of users inside another", "answerUrls": ["https://help.egain.com/help/administration/user_subgroup_create.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "turn on automatic spell checking for agents", "answerUrls": ["https://help.egain.com/help/administration/setting_language.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "undo the changes I made to a built-in role", "answerUrls": ["https://help.egain.com/help/administration/user_role_restore.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "set our working hours and holidays so SLAs count correctly", "answerUrls": ["https://help.egain.com/help/administration/calendar_create.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "block certain IP addresses from reaching the customer portal", "answerUrls": ["https://help.egain.com/help/administration/access_resrictions_customer_console.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "what happens to mail sent to an address after I remove the alias", "answerUrls": ["https://help.egain.com/help/administration/email_alias_delete.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "add another top level admin", "answerUrls": ["https://help.egain.com/help/administration/user_partition_create.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "can't delete an email account because addresses are still attached", "answerUrls": ["https://help.egain.com/help/administration/email_acc_alias_remove.htm", "https://help.egain.com/help/administration/email_accounts_delete.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "make a group of users that spans the whole partition", "answerUrls": ["https://help.egain.com/help/administration/user_group_create_business_partition.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "customers should respond to a different address than the one we send from", "answerUrls": ["https://help.egain.com/help/agent/chg_from_replt_to_field.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "which permissions does someone have who can only look but not edit", "answerUrls": ["https://help.egain.com/help/administration/role_agent_read_only.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "automatically answer incoming mail with an article", "answerUrls": ["https://help.egain.com/help/administration/wf_node_autoreply_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "send a we got your message email when a customer writes in", "answerUrls": ["https://help.egain.com/help/administration/wf_node_autoack_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "connect to an external SQL database to look up data", "answerUrls": ["https://help.egain.com/help/administration/datalink_access_create_jdbc.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "assign response time targets to activities in a workflow", "answerUrls": ["https://help.egain.com/help/administration/wf_node_servicelevel_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "can our customers log in once and reach chat and secure messages", "answerUrls": ["https://help.egain.com/help/administration/sso_customer_about.htm", "https://help.egain.com/help/administration/configure_chat_customer_sso.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "reset html content policy back to original", "answerUrls": ["https://help.egain.com/help/administration/rich_text_content_policies_restoring.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "bring a colleague into an ongoing phone conversation", "answerUrls": ["https://help.egain.com/help/agent/adding_people_to_call.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "hide credit card numbers that customers type in chat", "answerUrls": ["https://help.egain.com/help/administration/apply_patterns_chat.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "categorise the subjects customers can choose when they write a message", "answerUrls": ["https://help.egain.com/help/administration/issue_types_creating.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "choose who a supervisor is responsible for", "answerUrls": ["https://help.egain.com/help/administration/user_specifydirectreports.htm", "https://help.egain.com/help/administration/user_selectmanager.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "write our own java logic for processing activities", "answerUrls": ["https://help.egain.com/help/administration/wf_node_custom_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "what is a partition admin allowed to do", "answerUrls": ["https://help.egain.com/help/administration/user_role_partition_administrator.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "email the customer when there's something new in their secure inbox", "answerUrls": ["https://help.egain.com/help/administration/secure_message_notifications.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "pull information from outside systems into the agent desktop", "answerUrls": ["https://help.egain.com/help/administration/data_adapters_about.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "where do chats go when another department hands them over", "answerUrls": ["https://help.egain.com/help/administration/queue_chat_route.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "email address went inactive by itself how do I make it active again", "answerUrls": ["https://help.egain.com/help/administration/alias_status_change.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "disable someone's login without deleting them", "answerUrls": ["https://help.egain.com/help/administration/user_status_change.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "stop agents using swear words in replies", "answerUrls": ["https://help.egain.com/help/administration/dic_blocked_words_add.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "send an activity on to a different workflow when one finishes", "answerUrls": ["https://help.egain.com/help/administration/wf_node_workflow_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "get the web link that customers use to open their secure inbox", "answerUrls": ["https://help.egain.com/help/administration/secure_message_center_url.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "run a workflow every night on a schedule", "answerUrls": ["https://help.egain.com/help/administration/wf_node_start_alarm_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "pick which email address kicks off an inbound workflow", "answerUrls": ["https://help.egain.com/help/administration/wf_node_start_inb_configure.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "role for the person who edits chat templates and themes", "answerUrls": ["https://help.egain.com/help/administration/role_user_experience_manager.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "customer left before an agent picked up the chat", "answerUrls": ["https://help.egain.com/help/agent/abandoned_chats.htm"]}
+{"site": "help.egain.com", "split": "tune", "question": "how much does an extra agent licence cost", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "does egain support whatsapp voice notes transcription", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "how do I export all users to a power bi dashboard", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "is there an android app for supervisors to approve timesheets", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "connect egain to jira to raise bugs automatically", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "what is the data retention period after our contract ends", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "how do I run payroll for my agents", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "can I install egain on raspberry pi", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "integrate shopify orders into the agent screen", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "how do I book a training course and get certified", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "can agents bid for shifts in a workforce schedule", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "generate invoices for customers from a case", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "send bulk sms marketing campaigns", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "which carbon offset programme does egain use", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "how to set up a slack bot that answers questions", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "reset my two factor authentication phone number", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "schedule a zoom webinar from the console", "answerUrls": []}
+{"site": "help.egain.com", "split": "tune", "question": "translate the admin console into klingon", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "exclude closed lost deals when calculating a metric", "answerUrls": ["https://help.gong.io/docs/filtering-metric-deals"]}
+{"site": "help.gong.io", "split": "tune", "question": "edit salesforce fields without leaving my outreach tool", "answerUrls": ["https://help.gong.io/docs/update-your-crm-from-engage"]}
+{"site": "help.gong.io", "split": "tune", "question": "hubspot fields are missing for some users", "answerUrls": ["https://help.gong.io/docs/troubleshooting-hubspot-integration"]}
+{"site": "help.gong.io", "split": "tune", "question": "build a view of accounts split into tabs for my team", "answerUrls": ["https://help.gong.io/docs/create-and-manage-account-boards"]}
+{"site": "help.gong.io", "split": "tune", "question": "import phone calls from nextiva", "answerUrls": ["https://help.gong.io/docs/nextiva"]}
+{"site": "help.gong.io", "split": "tune", "question": "see call info inside a salesforce record", "answerUrls": ["https://help.gong.io/docs/using-the-gong-for-salesforce-app", "https://help.gong.io/docs/gong-in-salesforce-1"]}
+{"site": "help.gong.io", "split": "tune", "question": "automatically drop new leads into a sequence", "answerUrls": ["https://help.gong.io/docs/set-up-automated-engage-flows"]}
+{"site": "help.gong.io", "split": "tune", "question": "newvoicemedia dialer setup", "answerUrls": ["https://help.gong.io/docs/vonage-contact-center-formerly-newvoicemedia"]}
+{"site": "help.gong.io", "split": "tune", "question": "do sequence emails go out on weekends", "answerUrls": ["https://help.gong.io/docs/understanding-flow-steps"]}
+{"site": "help.gong.io", "split": "tune", "question": "let zoom tell people they are being recorded", "answerUrls": ["https://help.gong.io/docs/using-zooms-recording-disclaimer"]}
+{"site": "help.gong.io", "split": "tune", "question": "stop getting emailed each time someone replies on a call", "answerUrls": ["https://help.gong.io/docs/about-notifications-on-comments"]}
+{"site": "help.gong.io", "split": "tune", "question": "control what a group of employees can see and do", "answerUrls": ["https://help.gong.io/docs/set-up-a-permission-profile", "https://help.gong.io/docs/available-permission-settings"]}
+{"site": "help.gong.io", "split": "tune", "question": "quota spreadsheet upload fails with an error", "answerUrls": ["https://help.gong.io/docs/troubleshooting-target-management"]}
+{"site": "help.gong.io", "split": "tune", "question": "only sync some of our okta users", "answerUrls": ["https://help.gong.io/docs/faqs-provisioning", "https://help.gong.io/docs/okta-provisioning-setup"]}
+{"site": "help.gong.io", "split": "tune", "question": "what is a good open and reply rate for outbound emails", "answerUrls": ["https://help.gong.io/docs/engage-analytics-benchmarks-and-best-practices"]}
+{"site": "help.gong.io", "split": "tune", "question": "separate two business units inside one account", "answerUrls": ["https://help.gong.io/docs/set-up-a-workspace", "https://help.gong.io/docs/about-workspaces"]}
+{"site": "help.gong.io", "split": "tune", "question": "my rep's video meetings are not getting captured", "answerUrls": ["https://help.gong.io/docs/troubleshoot-web-conference-calls-not-recorded", "https://help.gong.io/docs/troubleshooting-unrecorded-calls"]}
+{"site": "help.gong.io", "split": "tune", "question": "people booking through calendly should see the consent page", "answerUrls": ["https://help.gong.io/docs/set-up-calendly"]}
+{"site": "help.gong.io", "split": "tune", "question": "create users through an api from our own identity system", "answerUrls": ["https://help.gong.io/docs/provision-team-members-from-a-custom-source-scim"]}
+{"site": "help.gong.io", "split": "tune", "question": "change which panels appear on the account page", "answerUrls": ["https://help.gong.io/docs/customize-your-account-console-view"]}
+{"site": "help.gong.io", "split": "tune", "question": "why does the bot need permission to record to computer", "answerUrls": ["https://help.gong.io/docs/faqs-for-zoom-integration-with-the-gong-bot"]}
+{"site": "help.gong.io", "split": "tune", "question": "which credentials do I have to ask our phone vendor for", "answerUrls": ["https://help.gong.io/docs/what-you-need-from-your-telephony-provider"]}
+{"site": "help.gong.io", "split": "tune", "question": "change when a deal gets flagged as at risk", "answerUrls": ["https://help.gong.io/docs/customize-your-deal-warning-settings"]}
+{"site": "help.gong.io", "split": "tune", "question": "record calls made through talkdesk", "answerUrls": ["https://help.gong.io/docs/talkdesk"]}
+{"site": "help.gong.io", "split": "tune", "question": "difference between manual and automatic user creation", "answerUrls": ["https://help.gong.io/docs/about-provisioning-team-members"]}
+{"site": "help.gong.io", "split": "tune", "question": "make a chart of win rate over time by team", "answerUrls": ["https://help.gong.io/docs/building-dashboards-1"]}
+{"site": "help.gong.io", "split": "tune", "question": "change lead status in salesforce when the sequence finishes", "answerUrls": ["https://help.gong.io/docs/update-the-contactlead-status-based-on-the-engage-flow-status"]}
+{"site": "help.gong.io", "split": "tune", "question": "download the forecast to a spreadsheet", "answerUrls": ["https://help.gong.io/docs/analyze-export-forecast-numbers"]}
+{"site": "help.gong.io", "split": "tune", "question": "save a short clip from a call to a collection", "answerUrls": ["https://help.gong.io/docs/add-calls-and-snippets-to-a-folder", "https://help.gong.io/docs/create-a-call-snippet"]}
+{"site": "help.gong.io", "split": "tune", "question": "generate a handover summary automatically when the csm changes", "answerUrls": ["https://help.gong.io/docs/set-up-automated-ai-briefs"]}
+{"site": "help.gong.io", "split": "tune", "question": "I have an mp3 of a meeting, how do I get it in", "answerUrls": ["https://help.gong.io/docs/upload-recorded-calls"]}
+{"site": "help.gong.io", "split": "tune", "question": "give a team member a licence", "answerUrls": ["https://help.gong.io/docs/plans-and-seats", "https://help.gong.io/docs/add-or-edit-a-team-member"]}
+{"site": "help.gong.io", "split": "tune", "question": "I have two email addresses, will both be recognised", "answerUrls": ["https://help.gong.io/docs/primary-and-additional-email-address"]}
+{"site": "help.gong.io", "split": "tune", "question": "bring in salesloft dialer calls", "answerUrls": ["https://help.gong.io/docs/salesloft-api"]}
+{"site": "help.gong.io", "split": "tune", "question": "stop sharing a call library with someone", "answerUrls": ["https://help.gong.io/docs/create-and-manage-folders"]}
+{"site": "help.gong.io", "split": "tune", "question": "record zoom without a bot joining", "answerUrls": ["https://help.gong.io/docs/native-zoom-recording"]}
+{"site": "help.gong.io", "split": "tune", "question": "respect opt outs and limit who reps can email", "answerUrls": ["https://help.gong.io/docs/configure-compliance-settings"]}
+{"site": "help.gong.io", "split": "tune", "question": "pull specific facts out of conversations into crm fields", "answerUrls": ["https://help.gong.io/docs/ai-data-extractor"]}
+{"site": "help.gong.io", "split": "tune", "question": "grade reps on their calls with a set of questions", "answerUrls": ["https://help.gong.io/docs/create-and-manage-scorecards"]}
+{"site": "help.gong.io", "split": "tune", "question": "log in with rippling", "answerUrls": ["https://help.gong.io/docs/set-up-rippling-saml-sso-authentication"]}
+{"site": "help.gong.io", "split": "tune", "question": "why is the next call column empty on my pipeline board", "answerUrls": ["https://help.gong.io/docs/faqs-for-deals"]}
+{"site": "help.gong.io", "split": "tune", "question": "see which reps I haven't given feedback to lately", "answerUrls": ["https://help.gong.io/docs/review-your-team-coaching-needs"]}
+{"site": "help.gong.io", "split": "tune", "question": "ask my manager to listen to my call and comment", "answerUrls": ["https://help.gong.io/docs/request-feedback"]}
+{"site": "help.gong.io", "split": "tune", "question": "record employee keystrokes and screens all day", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "can gong transcribe tiktok videos", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "post call summaries to a wordpress blog", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "how to run payroll commissions from closed deals", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "does gong have a refund policy", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "print physical business cards for reps", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "what is gong's stock price", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "connect gong to my smart watch heart rate", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "can I self host gong on my own servers", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "set up inventory management for products", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "create an employee leave request", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "redline a legal contract automatically", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "which law firm handles gong's legal disputes", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "design a landing page in gong", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "train a custom voice clone of our top rep", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "sync calls to quickbooks", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "buy gong shares as an employee", "answerUrls": []}
+{"site": "help.gong.io", "split": "tune", "question": "how do I file an expense report", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "send the invite again to people who haven't started the training", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000093404-re-invite-learners-to-courses-quick-updates-and-assessments"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "give stars to a course I finished", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000118128-rate-a-module-and-provide-feedback"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "download analytics dashboards to excel", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000106183-export-reports-in-analytics"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "which content is actually being used by sellers report", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000137388-advanced-report-template-%E2%86%92-asset-engagement-admin-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "put a header picture on my buyer room", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000118239-add-a-banner-image"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "see the info of a document on my phone", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000111072-asset-details-page-on-mobile-app-learner-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "find sales collateral from inside salesforce", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000119871-access-asset-hub-in-salesforce-rep-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "remind a prospect to open the room I shared", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000118060-send-automated-email-reminders-to-visit-a-room"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "camera doesn't work for role play in salesforce classic", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000075260-unable-to-record-missions-in-salesforce-classic"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "black screen when I try filming myself in a sales room", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000118243-why-can-t-i-record-a-video-in-a-digital-sales-room-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "scorm package won't launch in our other lms", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000137209-resolve-scorm-export-and-external-lms-issues-admin-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "see who opened the room and download it", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000132848-export-the-visits-report"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "why should we let learners score a program", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000111015-series-ratings"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "how did everyone do on a role play submission report", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000095136-mission-module-report"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "manager report of skill scores for my team", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000116637-reports-tab-in-readiness-index-for-managers"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "everyone in a team should automatically get a learning path", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000093345-link-a-group-to-a-series", "https://help.mindtickle.com/support/solutions/articles/3000079280-automation-rules"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "limit what sales reps can do with deal rooms", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000123968-manage-dsr-access-for-reps", "https://help.mindtickle.com/support/solutions/articles/3000118230-digital-sales-rooms-permissions"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "learner evaluates themselves for a coaching meeting on phone", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000116334-learners-self-review-for-the-coaching-session-mobile-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "who changed a setting in the admin site", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000116536-view-filter-and-export-audit-logs"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "training emails should come from our own domain", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000111353-customize-sender-s-email-address"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "why did the recorder join my meeting twice", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000107619-i-can-view-two-bots-in-a-call-why-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "connect genesys phone calls", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000120874-call-ai-integration-with-genesys"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "show gdpr consent popup only for european visitors", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000134491-geo-target-consent-policy-experience-for-room-visitors"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "salesforce user sync stopped because the token is no longer valid", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000088281-what-should-i-do-if-my-salesforce-user-sync-token-has-expired-in-the-mindtickle-platform-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "put a course into a different learning path", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000093318-move-modules-from-one-series-to-another"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "log shared documents on the salesforce opportunity", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000120755-view-and-track-asset-hub-activities-in-salesforce-opportunities-rep-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "stages a person goes through after I create their account", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000088324-what-happens-when-a-user-is-added-to-mindtickle-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "what does the RI number for my reps mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000114663-overview-of-readiness-index-for-managers", "https://help.mindtickle.com/support/solutions/articles/3000100828-readiness-index-overview"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "bot is recording our internal only meetings", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000107612-why-is-the-meeting-getting-recorded-when-all-participants-are-internal-", "https://help.mindtickle.com/support/solutions/articles/3000107616-i-can-see-a-bot-even-when-all-participants-are-internal-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "reconnect after our salesforce sandbox was refreshed", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000128021-connect-the-learning-site-to-a-salesforce-sandbox-after-a-refresh"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "completion stats for a short update", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000074793-quick-update-module-report"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "let learners retry a role play and set reviewer deadlines", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000089369-settings-tab-mission"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "fetch list of courses through rest api", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000126536-training-content-apis"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "see progress across a whole learning path", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000068483-series-reports-overview", "https://help.mindtickle.com/support/solutions/articles/3000068535-series-reports-overview-tab"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "download list of deals together with their rooms", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000128095-export-deals-report"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "automatically create users from salesforce", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000054203-user-sync-user-provisioning-with-salesforce"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "mark training as done from another system by api", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000131619-module-completion-apis", "https://help.mindtickle.com/support/solutions/articles/3000136705-module-completion-api-for-missions"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "my custom report is slow, how to make it faster", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000134678-best-practices-for-advanced-reports-admin-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "when would I use coaching sessions", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000096032-coaching-sessions-use-cases"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "look at a content collection on my phone", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000111071-hub-details-on-the-mobile-app-learner-"]}
+{"site": "help.mindtickle.com", "split": "tune", "question": "how much does mindtickle cost per seat", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "can I get a refund for unused seats", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "connect mindtickle to my garmin watch", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "approve holiday requests for my reps", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "how do I buy mindtickle shares", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "print paper certificates on a 3d printer", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "does mindtickle work with oculus vr headsets", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "run background checks on new hires", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "which insurance does mindtickle carry", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "pay sales commission through mindtickle", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "open a help desk ticket for a broken laptop", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "track delivery trucks on a map", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "how to write a python web scraper", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "manage office seating plans", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "send physical gifts to prospects", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "sync training to google classroom assignments", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "calculate income tax for contractors", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "tune", "question": "order lunch for a training session", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "how often are old social media searches deleted", "answerUrls": ["https://help.egain.com/help/administration/setting_social.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "only some staff should be able to read certain knowledge articles", "answerUrls": ["https://help.egain.com/help/administration/personalization_user_profiles.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "set up the login provider for customer sso", "answerUrls": ["https://help.egain.com/help/administration/identity_providers_create.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "add our own word list for the spell checker", "answerUrls": ["https://help.egain.com/help/administration/dictionary_enable.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "show different versions of one article to different readers", "answerUrls": ["https://help.egain.com/help/administration/personalization_publish_views.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "can egain work together with salesforce", "answerUrls": ["https://help.egain.com/help/administration/salesforce_integration_about.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "set the time zone for our department", "answerUrls": ["https://help.egain.com/help/administration/setting_general_dept.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "who can use a set of data links", "answerUrls": ["https://help.egain.com/help/administration/datalink_usage_permission_assign_group.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "allow another website to load resources from our server", "answerUrls": ["https://help.egain.com/help/administration/cors_about.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "route an email to one particular agent from a workflow", "answerUrls": ["https://help.egain.com/help/administration/wf_node_user_configure.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "where do I change how proactive chat offers behave", "answerUrls": ["https://help.egain.com/help/administration/setting_offer.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "what replaced the social console after upgrading", "answerUrls": ["https://help.egain.com/help/upgrading_to_21/social.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "only let staff sign in from the office network", "answerUrls": ["https://help.egain.com/help/administration/access_resrictions_application_consoles.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "propose reply articles to the agent without sending them", "answerUrls": ["https://help.egain.com/help/administration/wf_node_autosuggest_configure.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "let two departments use the same resources", "answerUrls": ["https://help.egain.com/help/administration/department_share.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "stop our pages being embedded in a malicious iframe", "answerUrls": ["https://help.egain.com/help/administration/access_restrictions_clickjacking_protection.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "decide which agents can pull work from a queue", "answerUrls": ["https://help.egain.com/help/administration/queue_permission_assign.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "use external data inside a guided help session", "answerUrls": ["https://help.egain.com/help/administration/data_adapters_and_guided_help.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "change preferences for a group of agents at once", "answerUrls": ["https://help.egain.com/help/administration/setting_user_configure.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "which html tags are allowed in agent messages", "answerUrls": ["https://help.egain.com/help/administration/rich_text_conent_policy_config.htm"]}
+{"site": "help.egain.com", "split": "heldout", "question": "record agent screens during a call", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "how do I set up a fax number", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "does egain have an uptime guarantee", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "build a chatbot with python in egain", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "let customers book an appointment slot", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "plan next month's staffing levels from forecasts", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "change the phone hold music", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "how many concurrent users does our licence allow us to buy", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "migrate our tickets over from zendesk", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "send customers a net promoter score survey by post", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "what's new in the upcoming egain release roadmap", "answerUrls": []}
+{"site": "help.egain.com", "split": "heldout", "question": "pay an outstanding egain bill", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "what does gong add to microsoft dynamics", "answerUrls": ["https://help.gong.io/docs/gong-in-dynamics-1"]}
+{"site": "help.gong.io", "split": "heldout", "question": "see which competitors come up in conversations over time", "answerUrls": ["https://help.gong.io/docs/market"]}
+{"site": "help.gong.io", "split": "heldout", "question": "why did the win probability of my deal drop", "answerUrls": ["https://help.gong.io/docs/faqs-for-deal-likelihood-scores"]}
+{"site": "help.gong.io", "split": "heldout", "question": "how are ai features charged now", "answerUrls": ["https://help.gong.io/docs/gong-credits-new-ai-usage-model"]}
+{"site": "help.gong.io", "split": "heldout", "question": "connect more than one slack workspace", "answerUrls": ["https://help.gong.io/docs/faqs-about-the-slack-integration"]}
+{"site": "help.gong.io", "split": "heldout", "question": "show quota next to the forecast", "answerUrls": ["https://help.gong.io/docs/create-a-target-column"]}
+{"site": "help.gong.io", "split": "heldout", "question": "what can I do with gong on my phone", "answerUrls": ["https://help.gong.io/docs/intro-to-the-gong-mobile-app"]}
+{"site": "help.gong.io", "split": "heldout", "question": "what do the automatic tags on emails mean", "answerUrls": ["https://help.gong.io/docs/view-gong-email-labels"]}
+{"site": "help.gong.io", "split": "heldout", "question": "have ai fill in the call scorecard for me", "answerUrls": ["https://help.gong.io/docs/gong-ai-for-scoring"]}
+{"site": "help.gong.io", "split": "heldout", "question": "send our call data to databricks", "answerUrls": ["https://help.gong.io/docs/databricks-configuration"]}
+{"site": "help.gong.io", "split": "heldout", "question": "a message I sent a customer isn't showing on the account", "answerUrls": ["https://help.gong.io/docs/troubleshooting-wheres-my-email"]}
+{"site": "help.gong.io", "split": "heldout", "question": "import calls from 8x8", "answerUrls": ["https://help.gong.io/docs/8x8"]}
+{"site": "help.gong.io", "split": "heldout", "question": "calculated salesforce fields show an old value in gong", "answerUrls": ["https://help.gong.io/docs/importing-formula-fields"]}
+{"site": "help.gong.io", "split": "heldout", "question": "ideas for what to use agents for", "answerUrls": ["https://help.gong.io/docs/agent-use-case-and-examples"]}
+{"site": "help.gong.io", "split": "heldout", "question": "manager isn't getting the forecast message in slack", "answerUrls": ["https://help.gong.io/docs/troubleshooting-slack-notifications-for-forecast"]}
+{"site": "help.gong.io", "split": "heldout", "question": "recognise who is speaking by their voice", "answerUrls": ["https://help.gong.io/docs/enable-voice-identification"]}
+{"site": "help.gong.io", "split": "heldout", "question": "connect everyone's mailbox at once or one by one", "answerUrls": ["https://help.gong.io/docs/faqs-about-google-workspace-and-office-365-integrations"]}
+{"site": "help.gong.io", "split": "heldout", "question": "catch me up on an account before a meeting", "answerUrls": ["https://help.gong.io/docs/understanding-ai-briefer"]}
+{"site": "help.gong.io", "split": "heldout", "question": "track renewals and churn on a dashboard", "answerUrls": ["https://help.gong.io/docs/retention-dashboard-recipe"]}
+{"site": "help.gong.io", "split": "heldout", "question": "move our sequences over from outreach", "answerUrls": ["https://help.gong.io/docs/migrating-from-outreach-1"]}
+{"site": "help.gong.io", "split": "heldout", "question": "send reps tips based on what the best sellers do", "answerUrls": ["https://help.gong.io/docs/managing-whisper"]}
+{"site": "help.gong.io", "split": "heldout", "question": "does gong offer discounts for startups", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "rent a meeting room through gong", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "write the sales contract and collect an e-signature in gong", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "give me a list of gong customers in germany", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "translate a live call as people speak", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "run a background check on a prospect", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "connect gong to a peloton", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "how do I become a gong reseller", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "mail merge printed letters", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "track field reps by gps", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "how long is gong's free trial", "answerUrls": []}
+{"site": "help.gong.io", "split": "heldout", "question": "host our company wiki in gong", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "where do reps find sales documents", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000109156-assets-page-rep-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "difference between how managers and reps rate a skill", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000101589-competency-assessment-reports"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "save the video a rep recorded for a role play", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000094267-how-do-i-download-a-learner-s-mission-video-submission-admins-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "where does a coach see their upcoming sessions", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000087045-coaching-sessions-reviewer-dashboard-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "will the notetaker show up to my meeting", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000107611-how-do-i-know-if-a-bot-will-join-a-call-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "get mindtickle alerts in webex", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000119107-set-up-mindtickle-webex-teams-integration"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "tips for making reusable buyer room layouts", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000124083-best-practices-for-dsr-templates"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "provision users with onelogin", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000129107-mindtickle-scim-user-provisioning-with-onelogin"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "how do I begin using call recording and analysis", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000101321-get-started-with-call-ai"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "how to design a good daily quiz game", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000089637-best-practices-for-creating-a-quest"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "search everything from the learner home", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000123977-global-search-on-the-learning-site"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "make a deal room by itself when an opportunity opens", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000130373-automatically-create-rooms-for-salesforce-opportunities"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "use the ai assistant inside salesforce", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000133375-access-mindtickle-seller-copilot-in-salesforce"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "archive or move lots of files at once", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000121189-bulk-actions-on-assets-admin-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "get help from support on my phone", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000106555-contact-mindtickle-support-from-the-mobile-app"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "sync users from okta to mindtickle", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000056759-mindtickle-scim-user-provisioning-with-okta"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "make a test live for learners", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000120994-publish-an-assessment"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "log in on the phone app", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000092711-download-and-sign-in-to-the-mobile-app-learner-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "automatically give a course to everyone in a group", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000093911-automation-links-group-to-module-linking-admin-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "define what a great seller looks like", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000113588-create-and-manage-a-single-ideal-rep-profile-irp-in-readiness-index"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "take a test on my phone", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000121325-navigate-an-assessment-mobile-"]}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "does mindtickle have a free plan", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "who is the ceo of mindtickle", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "sell courses to the public and take payments", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "run employee performance reviews and set salaries", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "connect mindtickle to a point of sale system", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "record employee attendance with a fingerprint scanner", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "how do I get a discount for nonprofits", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "post job openings to recruit sellers", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "create a printed training manual and ship it", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "what is mindtickle's refund policy", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "scan business cards into the crm", "answerUrls": []}
+{"site": "help.mindtickle.com", "split": "heldout", "question": "book flights for the sales kickoff", "answerUrls": []}
+{"site": "help.egain.com", "split": "codes", "question": "version_number", "answerUrls": ["https://help.egain.com/help/administration/identity_providers_create.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does NO_ERROR mean", "answerUrls": ["https://help.egain.com/help/administration/wf_node_custom_configure.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "refresh_token", "answerUrls": ["https://help.egain.com/help/administration/data_adapter_auth_oauth.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does username_new_department_name mean", "answerUrls": ["https://help.egain.com/help/administration/department_copy.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "custom_template", "answerUrls": ["https://help.egain.com/help/administration/secure_message_center_url.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does address_new_department_name mean", "answerUrls": ["https://help.egain.com/help/administration/department_copy.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "Workflow_Name", "answerUrls": ["https://help.egain.com/help/administration/wf_copy.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does access_token mean", "answerUrls": ["https://help.egain.com/help/administration/data_adapter_auth_oauth.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "Password_Lifetime", "answerUrls": ["https://help.egain.com/help/administration/setting_security_pa.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does Customer_Account_Lockout mean", "answerUrls": ["https://help.egain.com/help/administration/setting_security_pa.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "Customer_Data", "answerUrls": ["https://help.egain.com/help/administration/datalink_access_create_jdbc.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does salesforce_case_id mean", "answerUrls": ["https://help.egain.com/help/administration/setting_general_dept.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "client_id", "answerUrls": ["https://help.egain.com/help/administration/data_adapter_auth_oauth.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does Department_Name mean", "answerUrls": ["https://help.egain.com/help/administration/user_group_about.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "contact_point_data", "answerUrls": ["https://help.egain.com/help/administration/setting_email.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does grant_type mean", "answerUrls": ["https://help.egain.com/help/administration/data_adapter_auth_oauth.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "Allow_Users_to_Change_Password", "answerUrls": ["https://help.egain.com/help/administration/setting_security_pa.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does reports_db mean", "answerUrls": ["https://help.egain.com/help/administration/datalink_access_create_jdbc.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "client_secret", "answerUrls": ["https://help.egain.com/help/administration/data_adapter_auth_oauth.htm"]}
+{"site": "help.egain.com", "split": "codes", "question": "what does activity_id mean", "answerUrls": ["https://help.egain.com/help/administration/setting_email.htm"]}
+{"site": "help.gong.io", "split": "codes", "question": "USED_FORECAST_ANALYTICS", "answerUrls": ["https://help.gong.io/docs/forecast-and-gong-user-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does your_recent_stay mean", "answerUrls": ["https://help.gong.io/docs/default-terms-in-email-exclude-lists"]}
+{"site": "help.gong.io", "split": "codes", "question": "AWS_US_WEST_2", "answerUrls": ["https://help.gong.io/docs/connect-gong-to-snowflake"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does WEBCAM_OWNER_DURATION_SEC mean", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "interaction_stats", "answerUrls": ["https://help.gong.io/docs/whats-new-in-gong-data-cloud"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does attended_call mean", "answerUrls": ["https://help.gong.io/docs/coaching-metrics-data"]}
+{"site": "help.gong.io", "split": "codes", "question": "activity_date", "answerUrls": ["https://help.gong.io/docs/guide-to-analyzing-gong-data-with-sql-queries"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does IS_AUTO_SUBMITTED mean", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "folder_name", "answerUrls": ["https://help.gong.io/docs/s3-configuration"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does DELETED_BY_USER mean", "answerUrls": ["https://help.gong.io/docs/skip-codes-for-unrecorded-calls"]}
+{"site": "help.gong.io", "split": "codes", "question": "ACCESS_SECRET", "answerUrls": ["https://help.gong.io/docs/uploading-calls-from-a-non-integrated-telephony-system"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does gong_data_cloud_folder mean", "answerUrls": ["https://help.gong.io/docs/s3-configuration"]}
+{"site": "help.gong.io", "split": "codes", "question": "AWS_EU_CENTRAL_1", "answerUrls": ["https://help.gong.io/docs/connect-gong-to-snowflake"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does PMI_UNMATCHED_TIMES mean", "answerUrls": ["https://help.gong.io/docs/skip-codes-for-unrecorded-calls"]}
+{"site": "help.gong.io", "split": "codes", "question": "registration_endpoint", "answerUrls": ["https://help.gong.io/docs/about-gong-mcp-client"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does LONGEST_MONOLOGUE mean", "answerUrls": ["https://help.gong.io/docs/forecast-and-gong-user-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "OOO_RETURN_DATE", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does INVITEE_STATUS mean", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "conversation_key", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.gong.io", "split": "codes", "question": "what does IS_MEETING_INVITE mean", "answerUrls": ["https://help.gong.io/docs/calls-and-conversations-tables"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "hub_123", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000135125-asset-hub-management-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does Bahia_Banderas mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000126563-time-zone-values-for-user-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "CREATE_TAGS", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000137576-coming-soon-attribute-tag-and-file-changes-for-asset-hub-customers-"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does EDIT_RXP_DASHBOARDAllows mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000067282-roles-and-permissions-in-mindtickle"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "Room_stats_viewed", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000118064-understanding-insights"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does table_name mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000116572-client-side-pagination-in-reporting-api"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "NO_TOKEN_FOUND", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000136745-integrate-with-the-mindtickle-mcp-server-beta-developer-"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does client_idREQUIRED mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000136745-integrate-with-the-mindtickle-mcp-server-beta-developer-"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "participants_readRead", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000122989-ilt-webex-user-level-auth-integration-to-manage-meetings-and-auto-attendance"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does TOKEN_EXPIRED mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000136745-integrate-with-the-mindtickle-mcp-server-beta-developer-"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "MANAGE_SUBORDINATESAssign", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000067282-roles-and-permissions-in-mindtickle"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does execution_status mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000135125-asset-hub-management-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "MANAGE_CERTIFICATESCreate", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000067282-roles-and-permissions-in-mindtickle"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does parent_folder_id mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000131620-content-center-apis-for-synced-content"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "REFERENCE_ASSET_STATE_DRAFT", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000135125-asset-hub-management-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does USER_SEARCH_RESPONSE mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000126533-user-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "PasswordACCESS_CREDENTIALS", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000067282-roles-and-permissions-in-mindtickle"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does San_Luis mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000126563-time-zone-values-for-user-apis"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "MALFORMED_REQUEST", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000131620-content-center-apis-for-synced-content"]}
+{"site": "help.mindtickle.com", "split": "codes", "question": "what does asset_owner mean", "answerUrls": ["https://help.mindtickle.com/support/solutions/articles/3000135125-asset-hub-management-apis"]}

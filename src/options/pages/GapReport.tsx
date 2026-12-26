@@ -1,6 +1,6 @@
 /**
- * Content gap report (PRD 5.11). The docs-owner view: which questions the index
- * failed to answer, clustered by topic and ranked by how often they were asked,
+ * Unanswered questions (PRD 5.11): what the index failed to answer, clustered by
+ * topic and ranked by how often it was asked in this browser,
  * exportable to CSV/Markdown for a docs backlog.
  *
  * Everything is computed locally from the query log — no queries leave the
@@ -78,7 +78,7 @@ export function GapReport(): JSX.Element {
   if (loading) {
     return (
       <div className="page">
-        <h1>Gap report</h1>
+        <h1>Unanswered questions</h1>
         <p className="help">Loading…</p>
       </div>
     );
@@ -88,10 +88,11 @@ export function GapReport(): JSX.Element {
 
   return (
     <div className="page">
-      <h1>Content gap report</h1>
+      <h1>Unanswered questions</h1>
       <p className="soft" style={{ maxWidth: "64ch" }}>
-        Questions this index couldn't answer — below the confidence floor, refused, or marked not
-        helpful — grouped by topic. Computed on this device from your own queries.
+        Questions you asked that this index couldn't answer, or whose answer you marked not helpful,
+        grouped by topic. Only your own questions in this browser are counted, so pass the export
+        on if your docs team would find it useful.
       </p>
 
       {indexes.length === 0 ? (
@@ -144,7 +145,7 @@ export function GapReport(): JSX.Element {
                 <p className="help">
                   {totals.queries === 0
                     ? "No queries logged for this index yet. Ask a few questions in the side panel first."
-                    : `All ${totals.queries.toLocaleString()} logged queries were answered above the confidence floor — no gaps to report.`}
+                    : `All ${totals.queries.toLocaleString()} logged queries were answered above the confidence floor — nothing to report.`}
                 </p>
               </div>
             </div>
@@ -154,7 +155,7 @@ export function GapReport(): JSX.Element {
                 <thead>
                   <tr>
                     <th>Topic</th>
-                    <th>Asks</th>
+                    <th>Times asked</th>
                     <th>Avg score</th>
                     <th>Examples</th>
                   </tr>

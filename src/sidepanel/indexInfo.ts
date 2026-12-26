@@ -7,7 +7,7 @@
  * document, and these are cheap metadata reads that don't need a round trip.
  */
 
-import type { IndexMeta } from "@/domain/records.js";
+import { INDEX_FORMAT, type IndexMeta } from "@/domain/records.js";
 import { openSherpaDb } from "@/storage/db.js";
 import { indexRepo } from "@/storage/indexRepo.js";
 import { chunkStore } from "@/storage/chunks.js";
@@ -21,6 +21,8 @@ export interface IndexOption {
   readonly host: string;
   readonly pageCount: number;
   readonly lastIndexedAt: number;
+  /** Still being crawled for the first time; see `IndexMeta.partial`. */
+  readonly partial: boolean;
   /**
    * True when this index's vectors came from a different embedding model.
    * Querying it would compare incomparable vectors, so the UI asks for a
@@ -41,7 +43,8 @@ function toOption(meta: IndexMeta, selectedModel: string): IndexOption {
     host: meta.host,
     pageCount: meta.pageCount,
     lastIndexedAt: meta.lastIndexedAt,
-    needsRebuild: (meta.embeddingModel ?? "") !== selectedModel,
+    partial: meta.partial === true,
+    needsRebuild: (meta.embeddingModel ?? "") !== selectedModel || (meta.format ?? 1) < INDEX_FORMAT,
   };
 }
 

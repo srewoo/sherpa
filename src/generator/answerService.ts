@@ -24,7 +24,6 @@ import {
   type RefineOption,
   type RefineOptions,
 } from "@/retrieval/refine.js";
-import type { Facet } from "@/retrieval/facet.js";
 
 /**
  * Re-exported from `domain/records.ts`, where it is declared.
@@ -43,7 +42,7 @@ export type AnswerEvent =
       readonly kind: "sources";
       readonly tier: AnswerTier;
       readonly sources: readonly RetrievedArticle[];
-      readonly topScore: number;
+      readonly confidence: number;
       /** "uncertain" when the best match was only middling — the UI says so. */
       readonly certainty: Certainty;
     }
@@ -57,8 +56,6 @@ export type AnswerEvent =
   | {
       readonly kind: "refine";
       readonly options: readonly RefineOption[];
-      /** The axis the options differ along, when a model could name one. */
-      readonly facet?: Facet;
     }
   | { readonly kind: "delta"; readonly delta: string }
   /**
@@ -80,7 +77,7 @@ export type AnswerEvent =
   | {
       readonly kind: "refusal";
       readonly nearest: readonly RetrievedArticle[];
-      readonly topScore: number;
+      readonly confidence: number;
       readonly reason: RefusalReason;
       /** The provider's own message, when there is one worth showing. */
       readonly detail?: string;
@@ -108,14 +105,14 @@ export type AnswerEvent =
        * `focused`, which suspends the floor by design and answers from that
        * document alone. Sherpa was declining and hiding its own escape hatch.
        */
-      readonly refine?: { readonly options: readonly RefineOption[]; readonly facet?: Facet };
+      readonly refine?: { readonly options: readonly RefineOption[] };
     }
   | { readonly kind: "done" };
 
 export interface AnswerServiceDeps {
   readonly retrieve: (query: string) => Promise<RetrieveResult>;
   readonly generator: AnswerGenerator;
-  /** Cosine bands: below `refuse` decline, above `confident` answer plainly. */
+  /** Confidence bands: below `refuse` decline, above `confident` answer plainly. */
   readonly floors: ConfidenceFloors;
   /**
    * A tier that cannot decline, tried when the chosen model does.
@@ -144,27 +141,7 @@ export interface AnswerServiceDeps {
    * instead, which is what the "uncertain" band is for.
    */
   readonly focused?: boolean;
-  /** Override the facet wait. Tests only; production uses the constant. */
-  readonly facetTimeoutMs?: number;
-  /**
-   * Names the axis the alternatives differ along. Started as soon as retrieval
-   * lands and awaited only after generation, so it overlaps the entire stream
-   * and costs the user no waiting. Omitted when no model can run it.
-   */
-  readonly deriveFacet?: (
-    query: string,
-    articles: readonly RetrievedArticle[],
-  ) => Promise<Facet | undefined>;
 }
-
-/**
- * How long the facet may hold up `done` after the answer has finished.
- *
- * Generous enough for a remote provider that is merely slow, short enough that
- * a stalled one is invisible: the answer is already on screen, and all that is
- * lost is a nicer question above chips that are shown either way.
- */
-export const FACET_TIMEOUT_MS = 3000;
 
 /**
  * Shown when a decline is answered by extraction instead of a refusal.
@@ -175,28 +152,6 @@ export const FACET_TIMEOUT_MS = 3000;
  */
 export const ESCALATION_NOTICE =
   "The answering model wouldn't commit to an answer from these pages, so this is a passage extract from them instead.";
-
-/** Resolve to `undefined` rather than wait forever. Never rejects. */
-async function withTimeout<T>(
-  promise: Promise<T | undefined> | undefined,
-  ms: number,
-): Promise<T | undefined> {
-  if (!promise) return undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), ms);
-      }),
-    ]);
-  } catch {
-    return undefined;
-  } finally {
-    // The losing promise keeps running; only the wait is bounded.
-    if (timer) clearTimeout(timer);
-  }
-}
 
 export async function* answerQuery(
   deps: AnswerServiceDeps,
@@ -210,7 +165,7 @@ export async function* answerQuery(
    * `verdictWithoutDense`. Everything else runs unchanged.
    */
   const scored = res.denseAvailable
-    ? verdictFor(res.topScore, articles.length > 0, deps.floors)
+    ? verdictFor(res.confidence, articles.length > 0, deps.floors)
     : verdictWithoutDense(articles.length > 0);
 
   /**
@@ -226,7 +181,7 @@ export async function* answerQuery(
     yield {
       kind: "refusal",
       nearest: articles.slice(0, 3),
-      topScore: res.topScore,
+      confidence: res.confidence,
       reason: "below-floor",
     };
     yield { kind: "done" };
@@ -255,22 +210,11 @@ export async function* answerQuery(
    */
   const refinements = chooseRefinements(articles, deps.refine);
 
-  /**
-   * Started before generation, awaited after it — the model call that names the
-   * axis runs alongside the entire answer stream rather than in front of it.
-   * `deriveFacet` already swallows its own failures; the catch covers a caller
-   * that doesn't, because a facet is a nicety and must never break an answer.
-   */
-  const facetPromise =
-    refinements.length > 0 && deps.deriveFacet
-      ? deps.deriveFacet(query, articles).catch(() => undefined)
-      : undefined;
-
   yield {
     kind: "sources",
     tier: deps.generator.tier,
     sources: context,
-    topScore: res.topScore,
+    confidence: res.confidence,
     certainty: verdict.certainty,
   };
 
@@ -293,7 +237,7 @@ export async function* answerQuery(
     yield {
       kind: "refusal",
       nearest: context.slice(0, 3),
-      topScore: res.topScore,
+      confidence: res.confidence,
       reason: "generator-error",
       detail: error instanceof Error ? error.message : String(error),
     };
@@ -316,15 +260,8 @@ export async function* answerQuery(
    * instead of withholding it.
    */
   if (isRefusal(answer)) {
-    const confident = res.denseAvailable && res.topScore >= deps.floors.confident;
-    const facet =
-      refinements.length > 0
-        ? await withTimeout(facetPromise, deps.facetTimeoutMs ?? FACET_TIMEOUT_MS)
-        : undefined;
-    const refine =
-      refinements.length > 0
-        ? { options: refinements, ...(facet ? { facet } : {}) }
-        : undefined;
+    const confident = res.denseAvailable && res.confidence >= deps.floors.confident;
+    const refine = refinements.length > 0 ? { options: refinements } : undefined;
 
     if (deps.fallback && deps.fallback.tier !== deps.generator.tier) {
       /**
@@ -357,7 +294,7 @@ export async function* answerQuery(
     yield {
       kind: "refusal",
       nearest: context.slice(0, 3),
-      topScore: res.topScore,
+      confidence: res.confidence,
       reason: "model-declined",
       ...(confident ? { confident } : {}),
       ...(refine ? { refine } : {}),
@@ -366,18 +303,7 @@ export async function* answerQuery(
     return;
   }
 
-  if (refinements.length > 0) {
-    /**
-     * Bounded, because `done` is load-bearing downstream: the panel clears the
-     * streaming state, persists the turn and detaches its message listener on
-     * it. An unbounded await meant a slow BYOK provider held a finished answer
-     * in "writing…" — and a hung fetch (no `AbortSignal` in `byok.ts`) stranded
-     * the turn permanently and leaked the listener. The facet is worth a short
-     * wait and nothing more; timing out yields the title chips.
-     */
-    const facet = await withTimeout(facetPromise, deps.facetTimeoutMs ?? FACET_TIMEOUT_MS);
-    yield { kind: "refine", options: refinements, ...(facet ? { facet } : {}) };
-  }
+  if (refinements.length > 0) yield { kind: "refine", options: refinements };
 
   yield { kind: "done" };
 }
