@@ -67,4 +67,4 @@ before it takes effect.
 
 ## Contact
 
-Questions about this policy: <sharaj.rewoo@mindtickle.com>
+Questions about this policy: <srewoo@gmail.com>
