@@ -5,10 +5,10 @@
  */
 
 /**
- * Rough on-disk cost per page: about six passages with a 768-dimension float32
- * vector each, one for the title, and the text itself. ~70 MB for 2,000 pages.
+ * Rough on-disk cost per page: about six passages with a 384-dimension float32
+ * vector each, one for the title, and the text itself. ~50 MB for 2,000 pages.
  */
-export const BYTES_PER_PAGE = 35_000;
+export const BYTES_PER_PAGE = 25_000;
 
 export interface StorageEstimate {
   readonly usage: number;

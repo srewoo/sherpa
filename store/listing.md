@@ -60,7 +60,7 @@ PRIVACY
 
 Sherpa has no backend. The only network traffic is fetching the site you asked it to crawl. There is no analytics, no accounts, and no data collection of any kind.
 
-The single exception is opt-in: if you configure your own API key for answering, your question and the retrieved passages go to that provider. The interface says so before you enable it, and it is off by default.
+The single exception is opt-in: if you configure your own API key for answering, your question, the site name and the retrieved passages go to that provider. The interface says so before you enable it, and it is off by default.
 ```
 
 ---
@@ -78,7 +78,7 @@ Sherpa indexes a documentation site the user selects and answers their questions
 | Permission | Justification to paste |
 |---|---|
 | `storage` | Stores the user's settings — which site is active, the answering mode, and the refusal threshold. No user content and no identifiers. |
-| `unlimitedStorage` | A single indexed documentation site produces roughly 70 MB of page text and vectors in IndexedDB, which exceeds the default quota. The index is the product; without this the extension cannot hold one. |
+| `unlimitedStorage` | A single indexed documentation site produces roughly 50 MB of page text and vectors in IndexedDB, which exceeds the default quota. The index is the product; without this the extension cannot hold one. |
 | `sidePanel` | The entire user interface is a Chrome side panel, so it stays open while the user reads the documentation they are asking about. |
 | `offscreen` | Crawling and embedding take far longer than the 30-second MV3 service worker lifetime. The offscreen document hosts the crawl loop and the on-device model so long work is not killed mid-way. |
 | `scripting` | Some documentation sites render their content with JavaScript, so a plain fetch returns an empty shell. When that is detected, the page is opened in a background tab and `document.documentElement.outerHTML` is read from it so the real text can be indexed. Used only on the site the user chose to crawl. |

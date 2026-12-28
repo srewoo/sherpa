@@ -49,6 +49,8 @@ export interface RetrieveDeps {
    * has no state to re-enter.
    */
   readonly focusUrl?: string;
+  /** How the documentation might word the question; see wording.ts. Ranking only. */
+  readonly wording?: string;
 }
 
 export interface RetrieveOptions {
@@ -56,10 +58,7 @@ export interface RetrieveOptions {
   readonly topK: number;
   readonly assemble: AssembleOptions;
   readonly weights: Weights;
-  /**
-   * How much of the dense score is the page title's similarity. A clear gain with
-   * bge-small, a small and uncertain one (+0.017 MRR) with bge-base.
-   */
+  /** How much of the dense score is the page title's similarity. */
   readonly titleWeight: number;
 }
 
@@ -67,7 +66,7 @@ export const DEFAULT_RETRIEVE: RetrieveOptions = {
   topK: 30,
   assemble: DEFAULT_ASSEMBLE,
   weights: DEFAULT_WEIGHTS,
-  titleWeight: 0.1,
+  titleWeight: 0.2,
 };
 
 /**
@@ -125,6 +124,48 @@ function rankMap(ids: readonly number[]): Map<number, number> {
   return m;
 }
 
+async function embedOne(embedder: Embedderish, text: string, dim: number): Promise<Float32Array> {
+  const v = await (embedder.embedQuery ? embedder.embedQuery(text) : embedder.embed([text]));
+  const row = v.slice(0, dim);
+  normalizeInPlace(row);
+  return row;
+}
+
+/** `vector` averaged with the embedding of `text`; `vector` alone if that fails. */
+async function blend(
+  embedder: Embedderish,
+  vector: Float32Array,
+  text: string,
+  dim: number,
+): Promise<Float32Array> {
+  try {
+    const other = await embedOne(embedder, text, dim);
+    const mixed = vector.map((x, i) => x + other[i]!);
+    normalizeInPlace(mixed);
+    return mixed;
+  } catch {
+    return vector;
+  }
+}
+
+/**
+ * The question's vector, averaged with that of the question without the
+ * product's name when it has one.
+ *
+ * Neither alone works. "Export calls in Gong" is dragged towards every page by
+ * the name, but in "Wix Bookings" the name is part of what is being asked about,
+ * and dropping it cost 0.044 MRR on real questions. The average avoids both.
+ */
+async function embedQuestion(
+  embedder: Embedderish,
+  asked: string,
+  withoutName: string,
+  dim: number,
+): Promise<Float32Array> {
+  const vector = await embedOne(embedder, asked, dim);
+  return withoutName === asked ? vector : blend(embedder, vector, withoutName, dim);
+}
+
 /**
  * Put passages containing a code the question names ahead of the rest.
  *
@@ -179,19 +220,19 @@ export async function retrieve(
    */
   let q: Float32Array | null = null;
   try {
-    const embedded = deps.embedder.embedQuery
-      ? await deps.embedder.embedQuery(query)
-      : await deps.embedder.embed([query]);
-    q = embedded.slice(0, dim);
-    normalizeInPlace(q);
+    q = await embedQuestion(deps.embedder, question, query, dim);
   } catch (error) {
     log.warn("dense_unavailable_keyword_fallback", { error: String(error) });
   }
 
   const isLive = (id: number): boolean => session.byId.has(id);
   const cosines = q ? cosineAll(q, data, dim, count) : new Float32Array(0);
-  const dense = q
-    ? topK(withTitles(cosines, q, session, options.titleWeight), options.topK, isLive)
+  // What to rank by. `cosines` stays the question's own, because it also decides
+  // whether to answer at all.
+  const search = q && deps.wording ? await blend(deps.embedder, q, deps.wording, dim) : q;
+  const ranking = search && search !== q ? cosineAll(search, data, dim, count) : cosines;
+  const dense = search
+    ? topK(withTitles(ranking, search, session, options.titleWeight), options.topK, isLive)
     : [];
 
   const sparse = session.bm25.search(query, options.topK);

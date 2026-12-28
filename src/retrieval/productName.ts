@@ -1,10 +1,10 @@
 /**
- * Ignore the product's own name in a question about its own documentation.
+ * Find the product's own name in a question about its own documentation.
  *
  * On help.gong.io every page is about Gong, so the word tells pages apart no
- * better than "the", but the embedder reads it as the subject. On the benchmark,
- * ending answerable questions with "in <product>" cut hit@3 from 75% to 48%, and
- * uncovered questions that name the product scored like covered ones.
+ * better than "the", but the embedder reads it as the subject: ending questions
+ * with "in <product>" cut hit@3 from 64% to 46%. See `embedQuestion` in
+ * retrieve.ts for why it is balanced out and not simply removed.
  */
 
 import { contentStems } from "./terms.js";

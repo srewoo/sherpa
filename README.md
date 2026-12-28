@@ -12,7 +12,7 @@ npm run build     # → dist/, plus artifacts/sherpa-<version>.zip for the store
 
 Then load it in Chrome: `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `dist/`. On first install Sherpa opens its privacy disclosure; after that the toolbar icon (or `⌘⇧K` / `Ctrl+Shift+K`) opens the side panel, and the **Options** page hosts crawl setup, indexes, unanswered questions and settings.
 
-`npm run build` downloads the embedding model (~110 MB) into `public/models/` the first time, from a pinned revision with checksums; it is too large for GitHub to hold. The built extension contains it and downloads nothing. The build also copies the ONNX runtime out of `node_modules` into `public/ort/`.
+`npm run build` downloads the embedding model (~100 MB, in one version for graphics cards and one for the CPU) into `public/models/` the first time, from a pinned revision with checksums. The built extension contains it and downloads nothing. The build also copies the ONNX runtime out of `node_modules` into `public/ort/`.
 
 ## Architecture (PRD §6)
 
@@ -25,34 +25,43 @@ Then load it in Chrome: `chrome://extensions` → enable **Developer mode** → 
 | **IndexedDB** (`src/storage`) | Frontier, pages, chunks, sharded vectors, BM25 blob, query log, registry — versioned schema with migrations |
 
 ### The pipeline
-`crawl` (`src/crawl`) → `extract` (`src/extract`, Readability + a structure-preserving walker) → `chunk` (`src/lib/chunk`) → `embed` (`src/embed`, transformers.js `bge-base-en-v1.5`, 768-d) → `store` (`src/storage`) → `retrieve` (`src/retrieval`) → `answer` (`src/generator`, 3 tiers).
+`crawl` (`src/crawl`) → `extract` (`src/extract`, Readability + a structure-preserving walker) → `chunk` (`src/lib/chunk`) → `embed` (`src/embed`, transformers.js `bge-small-en-v1.5`, 384-d, on the graphics card when there is one) → `store` (`src/storage`) → `retrieve` (`src/retrieval`) → `answer` (`src/generator`, 3 tiers).
 
 ### Retrieval
 
-- **Dense search over passages and titles.** Every passage is embedded with its page title in front, and each title is embedded on its own as well. The two are blended 0.9 / 0.1.
+- **Dense search over passages and titles.** Every passage is embedded with its page title in front, and each title is embedded on its own as well. The two are blended 0.8 / 0.2.
 - **Field-weighted BM25** (`title ×2`, `section ×1.5`, `content ×1`), fused in at 0.15. It makes no measurable difference to ordinary questions and is there for terms the model has never seen.
 - **Exact codes first.** A question naming a code that is in the index, such as `MEETING_LOCKED`, gets the pages containing it at the top.
-- **The product's own name is ignored.** On help.gong.io the word "Gong" tells pages apart no better than "the", but it misleads the embedder: ending questions with it cut hit@3 from 75% to 48% with an earlier model.
+- **The product's own name is balanced out.** "Export calls in Gong" is dragged towards every page by the name, but in "Wix Bookings" the name is part of the question. So the question is searched with and without it, averaged.
+- **Help with the wording (own key only).** The answering model guesses how the documentation would phrase the question, and the search uses both. The guess affects ranking only, never whether to answer.
 - **Article assembly.** Matched passages are grouped by page and joined with their neighbours, so a citation is a document and the numbers in the answer match the source cards.
 - **Deciding is separate from ranking.** `src/retrieval/evidence.ts` turns the best similarity and the share of the question's subject found in the results into a confidence. Below 0.45 Sherpa declines, from 0.65 it answers plainly, and in between it says the match was weak.
 
-Query expansion, HyDE, query rewriting, cross-encoder reranking, learned pick priors and the section boost used to be here. Expansion and reranking were measured and made no difference; the rest had never been measured. All were removed.
+Keyword query expansion, cross-encoder reranking and a larger embedding model were each measured and made no difference on real questions. Learned pick priors and the section boost were never measured. None of them is here.
 
 ### How well it works
 
-Questions held out from tuning, plus 60 exact codes, over three real help centres (2,267 pages), written to avoid the pages' own wording:
+**On real customer questions.** [WixQA](https://arxiv.org/abs/2505.08643) is the Wix help centre (6,221 articles) with 400 real customer questions, half of them support tickets answered by experts. These are the half never used for tuning:
 
-| | Before | Now |
+| | Without a model | With your own key |
 |---|---|---|
-| Answerable questions wrongly declined | 54.8% | 11.3% |
-| Unanswerable questions answered | 25.0% | 16.7% |
-| Exact code: right page first | 30.0% | 98.3% |
-| Reworded question: right page in the top 3 | 53.2% | 59.7% |
-| Reworded question: right page in the top 5 | 64.5% | 62.9% |
+| Expert's page in the top 3 | 58.5% | 67.0% |
+| Expert's page in the top 5 | 67.0% | 74.5% |
+| Wrongly declined | 2.0% | 2.0% |
 
-Finding the right page for a heavily reworded question is still the weak spot. The larger embedding model is the only change that moved it; with 62 answerable and 36 unanswerable held-out questions, differences of a few points are within chance. The smaller bge-small answered fewer unanswerable questions (8.3%) and found fewer right pages (51.6%).
+Often another page answers the question just as well. Judged on content, the top three pages contained the answer for 80% of tickets with a key.
 
-Indexing takes about 3 seconds of computation a page, so roughly 70 minutes for a 1,400-page site. Pages are searchable as they arrive. The questions were written by Claude, not taken from users. See [`eval/README.md`](eval/README.md).
+**Written answers**, by Claude Haiku on held-out tickets, graded by Claude Sonnet against the expert's answer (90 tickets):
+
+| Correct | Partly correct | Wrong | Declined | Makes a claim the pages don't support |
+|---|---|---|---|---|
+| 78% | 10% | 1% | 11% | 9% |
+
+Of 90 questions the docs do not cover, the same model answered none: it declined 83 outright, and for 7 said the docs do not cover it and named the nearest topic.
+
+Not measured: answers from Chrome's on-device model, other providers' models, and grading by people. Wix is well known, so a model may know some answers already; on three less known help centres the wording help worked at least as well.
+
+**Speed.** Indexing 60 real pages takes about 3 seconds on an Apple Silicon graphics card and about a minute on its CPU. The default limit of one page a second is then what sets the pace. See [`eval/README.md`](eval/README.md).
 
 ### Answer tiers (`src/generator`, PRD 5.8)
 - **Tier 0 Search results** — no model, always available; the passage that matched on each of the best pages.
@@ -102,4 +111,4 @@ process and the three things review tends to ask about.
 
 ## Not done
 
-PDF extraction, languages other than English, documentation versions, and WebGPU embedding. The legal position on crawling third-party help sites has not been reviewed; see [`store/SUBMISSION.md`](./store/SUBMISSION.md).
+PDF extraction, languages other than English, and documentation versions. No lawyer has reviewed crawling third-party help sites; [`store/LEGAL.md`](./store/LEGAL.md) says what is known and what to ask.

@@ -75,7 +75,7 @@ export type Message =
   /**
    * Load the embedder and the index session before anything is asked.
    *
-   * Both are lazy and both are slow — the ONNX weights are 110 MB and a cold
+   * Both are lazy and both are slow — the ONNX weights are up to 66 MB and a cold
    * session load measures 350–1000 ms at 15k chunks — so the first question of
    * every panel session paid for them while the user watched. Nothing about
    * that work depends on the question, so it can happen the moment the panel

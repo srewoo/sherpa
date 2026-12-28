@@ -26,15 +26,15 @@ import { isAllowed, crawlDelay, type Robots } from "@/lib/robots.js";
 import { estimateIndexBytes, preflight, type Preflight, type StorageEstimate } from "@/storage/quota.js";
 
 /**
- * Seconds of embedding per page on the WASM backend. Measured in Chromium on an
- * Apple Silicon laptop over 60 real help pages: 2.9 with bge-base, 0.8 with
- * bge-small. Slower machines take longer.
+ * Seconds of embedding per page. Measured in Chromium on an Apple Silicon laptop
+ * over 60 real help pages: about 1 on the CPU, 0.05 on the graphics card. The
+ * estimate assumes the CPU, since finishing early is the better surprise.
  */
-export const EMBED_SECONDS_PER_PAGE = 3;
+export const EMBED_SECONDS_PER_PAGE = 1;
 
 /**
  * One-time cost of bringing the embedder up: instantiating the WASM runtime and
- * the ~110 MB quantised ONNX graph. Nothing is downloaded (both are bundled),
+ * the ~33 MB quantised ONNX graph. Nothing is downloaded (both are bundled),
  * but the compile is not free, and a fresh offscreen document pays it before
  * the first page is embedded. Invisible on a 2,000-page crawl; on a 16-page one
  * it is a fifth of the wall clock, which is exactly when an ETA is scrutinised.

@@ -13,7 +13,17 @@ const benchmarkQuestionSchema = z
   })
   .strict();
 
+/** The 400 real customer questions prepared by wixqa.eval.ts. */
+export function parseWixQuestions(json: string): BenchmarkQuestion[] {
+  return z
+    .array(benchmarkQuestionSchema.extend({ source: z.string(), answer: z.string() }))
+    .parse(JSON.parse(json))
+    .map(({ source: _source, answer: _answer, ...question }) => question);
+}
+
 export type BenchmarkQuestion = z.infer<typeof benchmarkQuestionSchema>;
+
+export const wordingKey = (q: Pick<BenchmarkQuestion, "site" | "question">): string => `${q.site}|${q.question}`;
 
 export interface CaseOutcome {
   readonly question: BenchmarkQuestion;

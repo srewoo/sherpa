@@ -66,17 +66,14 @@ check(
   "dist/ort: no .wasm binaries bundled — run scripts/copy-ort.mjs before building",
 );
 check(
-  wasmFiles.includes("ort-wasm-simd.wasm") && wasmFiles.includes("ort-wasm.wasm"),
-  "dist/ort: both the SIMD build and the plain fallback must ship",
-);
-// Threading needs COOP/COEP, which extension pages don't have, so a threaded
-// binary can never load — it would be ~10 MB of dead weight in the package.
-check(
-  !wasmFiles.some((f) => f.includes("threaded")),
-  "dist/ort: threaded ORT builds cannot run in an extension page; don't ship them",
+  await exists(join(wasmDir, "ort-wasm-simd-threaded.asyncify.mjs")),
+  "dist/ort: the runtime's loader script must ship beside its .wasm",
 );
 
-const modelDir = join(dist, "models", "Xenova", "bge-base-en-v1.5");
+const strayRuntimes = (await readdir(join(dist, "assets"))).filter((f) => f.endsWith(".wasm"));
+check(strayRuntimes.length === 0, `dist/assets: a second copy of the runtime was bundled — ${strayRuntimes.join(", ")}`);
+
+const modelDir = join(dist, "models", "Xenova", "bge-small-en-v1.5");
 check(await exists(join(modelDir, "onnx", "model_quantized.onnx")), "dist/models: model weights missing");
 check(await exists(join(modelDir, "tokenizer.json")), "dist/models: tokenizer missing");
 check(await exists(join(modelDir, "config.json")), "dist/models: config missing");

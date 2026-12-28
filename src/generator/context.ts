@@ -32,13 +32,11 @@ export const NANO_PACK: PackOptions = {
 };
 
 /**
- * BYOK providers have room for the full result set.
- *
- * `maxArticles: 8` was unreachable for the life of the setting: assembly caps
- * at `DEFAULT_ASSEMBLE.maxArticles`, which was 5, so a 12k-token budget was
- * being handed five articles. The assembly cap now matches this.
+ * Providers have room for the full result set. Twelve and not eight because on
+ * real support tickets that is what it takes to include the right page 85% of
+ * the time, and an answer without it is right only a quarter of the time.
  */
-export const BYOK_PACK: PackOptions = { maxArticles: 8, tokenBudget: 12_000 };
+export const BYOK_PACK: PackOptions = { maxArticles: 12, tokenBudget: 16_000 };
 
 /**
  * Extractive quotes passages rather than prompting a model, so it has no

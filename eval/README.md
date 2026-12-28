@@ -2,17 +2,27 @@
 
 `npm test` checks logic with a stand-in embedder. The runs here use the real
 model on real help centres, which is the only way to learn whether a change
-helps. They need the crawled corpora in this folder.
+helps.
+
+The help centres themselves are not in the repository, because they are other
+companies' work. `npm run eval:wixqa` downloads the one published for this
+purpose (WixQA, MIT licence); the other three need crawling again.
 
 ## The benchmark
 
 ```bash
+npm run eval:wixqa                       # once: fetch and prepare WixQA
 npm run eval:bench                       # while changing things
 SHERPA_MISSES=1 npm run eval:bench       # and list what it gets wrong
 SHERPA_HELDOUT=1 npm run eval:bench      # final numbers, saved to benchmark-report.txt
 ```
 
-`benchmark.jsonl` has three splits:
+**WixQA** has 400 real customer questions, split evenly into `tune` and `heldout`.
+Trust these first. They have overturned two conclusions drawn from the invented
+questions: that a larger embedding model helps, and that the product's name
+should be dropped from questions.
+
+**`benchmark.jsonl`** has invented ones, in three splits:
 
 - `tune`: 121 answerable and 54 unanswerable questions. Every ranking weight and
   refusal threshold was chosen on these.
@@ -32,7 +42,20 @@ its MRR interval against `shipped` stays above zero without more false answers.
 To add a site, crawl it, export it from **Options → Indexes**, and save the file
 here as `sherpa-corpus-<host>.json`.
 
-## Judging whole answers
+## Written answers
+
+```bash
+npm run eval:wordings                    # ask a model to word each search
+npm run eval:answers                     # prepare 100 tickets; SHERPA_HELDOUT=1 for the other half
+node scripts/grade-answers.mjs           # answer and grade them; resumes if interrupted
+npm run eval:uncovered                   # does it answer what the docs don't cover?
+```
+
+These use the Claude Code command line and count against your Claude allowance:
+several hundred requests in all. Always run the last one after making the prompt
+decline less.
+
+## Judging whole answers on your own site
 
 1. **Export a corpus.** Options → Indexes → **Export** on the site you want to
    measure. Save it as `eval/corpus.json`. Text only, no vectors — the harness

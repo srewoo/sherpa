@@ -40,7 +40,7 @@ export interface ByokConfig {
   readonly apiKey: string;
 }
 
-const SYSTEM = "You are a documentation assistant. Answer strictly from the provided context and cite sources as [n].";
+export const SYSTEM = "You are a documentation assistant. Answer strictly from the provided context and cite sources as [n].";
 
 /**
  * Output ceiling for a BYOK answer.
@@ -508,6 +508,37 @@ export class ByokGenerator implements AnswerGenerator {
     );
   }
 
+  /** A short prompt without sources, for wording a search (retrieval/wording.ts). */
+  async complete(prompt: string): Promise<string> {
+    // Same boundary as `answer`: these prompts are built around the user's own
+    // question, so they carry the same exposure.
+    const masked = maskPii(prompt, { kinds: EGRESS_KINDS });
+    return this.guarded(async (signal) => {
+      const res = await this.send(masked, signal);
+      const idleTimeout = this.opts.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
+      let out = "";
+      let usage: TokenUsage = ZERO_USAGE;
+      for await (const data of sseData(res, idleTimeout, () => {
+        throw this.error("timeout", `stopped sending data for ${idleTimeout} ms`);
+      })) {
+        const framed = frameError(data);
+        if (framed) throw this.error(kindForMessage(framed.message), framed.message, 200);
+        const reported = usageFromFrame(this.cfg.provider, data);
+        if (reported) usage = mergeReported(usage, reported);
+        out += extractDelta(this.cfg.provider, data);
+      }
+      this.opts.onUsage?.(
+        usage.promptTokens > 0 || usage.completionTokens > 0
+          ? usage
+          : {
+              promptTokens: estimateTokens(SYSTEM) + estimateTokens(masked),
+              completionTokens: estimateTokens(out),
+              estimated: true,
+            },
+      );
+      return out.trim();
+    });
+  }
 }
 
 /**

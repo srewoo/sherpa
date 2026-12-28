@@ -83,9 +83,25 @@ describe("titles", () => {
   });
 });
 
-it("the site's own name never reaches the embedder", async () => {
+it("a guess at the wording changes the order, never the confidence", async () => {
+  await seed([
+    { slug: "plain", body: "a", vector: [0.9, 0.436] },
+    { slug: "guessed", body: "b", vector: [0.6, 0.8] },
+  ]);
+  const embed = async ([t]: readonly string[]) => new Float32Array(t === "guess" ? [0, 1] : [1, 0]);
+  const run = (wording?: string) =>
+    retrieve({ db, indexId: INDEX, embedder: { dim: 2, embed }, ...(wording ? { wording } : {}) }, "question", {
+      ...DEFAULT_RETRIEVE, weights: { dense: 1, sparse: 0 },
+    });
+  const plain = await run();
+  const helped = await run("guess");
+  expect([slugs(plain)[0], slugs(helped)[0]]).toEqual(["plain", "guessed"]);
+  expect(helped.confidence).toBe(plain.confidence);
+});
+
+it("a question naming the site is embedded with and without the name", async () => {
   await seed([{ slug: "a", body: "a", vector: [1, 0] }]);
   const seen: string[] = [];
   await ask("export reports from Acme", seen);
-  expect(seen).toEqual(["export reports from"]);
+  expect(seen).toEqual(["export reports from Acme", "export reports from"]);
 });

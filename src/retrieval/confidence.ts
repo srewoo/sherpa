@@ -22,8 +22,8 @@ export type { ConfidenceFloors };
 
 /**
  * Chosen on the benchmark's tuning questions, one site held out at a time: below
- * 0.45 lay 13% of answerable questions and 86% of unanswerable ones, and from
- * 0.65 up, 78% and 9%.
+ * 0.45 lay 10% of answerable questions and 88% of unanswerable ones, and from
+ * 0.65 up, 85% and 7%.
  */
 export const DEFAULT_FLOORS: ConfidenceFloors = { refuse: 0.45, confident: 0.65 };
 

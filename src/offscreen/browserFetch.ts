@@ -35,6 +35,7 @@ export const browserFetch: Fetcher = async (url, validators) => {
         etag: res.headers.get("etag") ?? validators?.etag,
         lastmod: res.headers.get("last-modified") ?? validators?.lastmod,
         robotsTag: res.headers.get("x-robots-tag") ?? undefined,
+      tdmReservation: res.headers.get("tdm-reservation") ?? undefined,
       };
     }
     const contentType = res.headers.get("content-type") ?? "";
@@ -48,6 +49,7 @@ export const browserFetch: Fetcher = async (url, validators) => {
       lastmod: res.headers.get("last-modified") ?? undefined,
       // Carried through so the engine can honour `noindex` (PRD 5.2.4).
       robotsTag: res.headers.get("x-robots-tag") ?? undefined,
+      tdmReservation: res.headers.get("tdm-reservation") ?? undefined,
     };
   } catch {
     // Network error / blocked host → status 0, treated as a failure by the engine.

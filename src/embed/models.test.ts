@@ -21,7 +21,7 @@ describe("embedding model registry", () => {
   });
 
   it("resolves a model that no longer ships to the current one", () => {
-    expect(findModel("Xenova/bge-small-en-v1.5").id).toBe(DEFAULT_EMBEDDING_MODEL_ID);
+    expect(findModel("Xenova/bge-base-en-v1.5").id).toBe(DEFAULT_EMBEDDING_MODEL_ID);
     expect(findModel("Xenova/all-MiniLM-L6-v2").id).toBe(DEFAULT_EMBEDDING_MODEL_ID);
   });
 });

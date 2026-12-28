@@ -244,7 +244,7 @@ export function App(): JSX.Element {
     /**
      * Start loading the embedder and the index while the user is still reading
      * the page. Neither depends on the question, and both are slow enough to
-     * dominate the first answer's latency — the weights are 110 MB and a cold
+     * dominate the first answer's latency — the weights are up to 66 MB and a cold
      * session is 350–1000 ms at 15k chunks. Also runs on a site switch, which
      * is exactly when the next index is cold.
      */

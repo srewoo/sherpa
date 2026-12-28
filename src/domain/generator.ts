@@ -63,4 +63,9 @@ export interface AnswerGenerator {
   readonly pack: PackOptions;
   availability(): Promise<TierAvailability>;
   answer(req: AnswerRequest): AsyncIterable<AnswerChunk>;
+  /**
+   * Reply to a short prompt without sources. Only tiers whose help with search
+   * has been measured offer it: the on-device model's has not.
+   */
+  complete?(prompt: string): Promise<string>;
 }

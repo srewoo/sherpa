@@ -243,7 +243,8 @@ export function Settings(): JSX.Element {
                 </span>
               ) : (
                 <span className="help" style={{ display: "block", marginTop: 8 }}>
-                  Stored only on this device; sent only to {provider} to answer.
+                  Stored only on this device; sent only to {provider}. Each question makes two
+                  requests: a short one to improve the search, then the answer.
                   {fetchedModels.length > 0
                     ? ` ${fetchedModels.length} models available to this key.`
                     : modelListError

@@ -1,8 +1,8 @@
 /**
  * Download the embedding model into public/models/ (PRD 5.5.1, 5.5.8).
  *
- * It is fetched at build time rather than committed because GitHub refuses files
- * over 100 MB. The revision and checksums are pinned, so every build ships the
+ * It is fetched at build time rather than committed, to keep 100 MB of binaries
+ * out of the repository. The revision and checksums are pinned, so every build ships the
  * same bytes and a changed or tampered file stops the build. The extension
  * itself never downloads anything: what this fetches is packaged with it.
  */
@@ -12,15 +12,16 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MODEL = "Xenova/bge-base-en-v1.5";
-const REVISION = "4d6cd88e18e51a5e020c2c305726d76ada9c03cf";
+const MODEL = "Xenova/bge-small-en-v1.5";
+const REVISION = "ea104dacec62c0de699686887e3f920caeb4f3e3";
 // Public file checksums. The allow comments are there because gitleaks reads
-// "token…: <hex>" as an API key.
+// "token…: <hex>" as an API key. The last file is the one for graphics cards.
 const SHA256 = {
-  "config.json": "d83c21fa7366994560727112ef0a31d8a2ec1c280c2a3e66326fdb877f64c91e",
+  "config.json": "fa73f90bf92c8cace1fbcb709626306f2bdbc9ea3e5b5f94b440df9b6aa56350",
   "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66", // gitleaks:allow
   "tokenizer_config.json": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3", // gitleaks:allow
-  "onnx/model_quantized.onnx": "c9729cc84cbd0e9fecc759505d2be65916c9fe05222d7ea26c65fcb3382af38d",
+  "onnx/model_quantized.onnx": "6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4",
+  "onnx/model_fp16.onnx": "4d76223b73a3fd708f009a93a830a6ed5e536b07c77d3c812ba7b35a4988d767",
 };
 
 const dest = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "models", MODEL);
