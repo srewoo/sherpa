@@ -28,7 +28,8 @@
     "eval:wixqa": "vitest run --config vitest.eval.config.ts src/eval/wixqa.eval.ts",
     "eval:answers": "vitest run --config vitest.eval.config.ts src/eval/answers.eval.ts",
     "eval:wordings": "vitest run --config vitest.eval.config.ts src/eval/wordings.eval.ts",
-    "eval:uncovered": "vitest run --config vitest.eval.config.ts src/eval/uncovered.eval.ts"
+    "eval:uncovered": "vitest run --config vitest.eval.config.ts src/eval/uncovered.eval.ts",
+    "eval:byok": "vitest run --config vitest.eval.config.ts src/eval/byok.eval.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
