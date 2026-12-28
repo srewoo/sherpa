@@ -2,10 +2,9 @@
  * The embedding model Sherpa ships (PRD 5.5.1).
  *
  * One, because every extra model adds to the package and is a way for an index
- * and its questions to disagree. bge-base replaced bge-small because it finds
- * reworded questions more often (hit@3 on the benchmark: 72% against 61% on the
- * tuning questions, 60% against 52% held out). It indexes 3.5 times slower and
- * adds 54 MB to the package. snowflake-arctic-embed-s was level with bge-small.
+ * and its questions to disagree. The larger bge-base won on invented questions,
+ * but on 200 real customer questions the two were level (MRR 0.541 against
+ * 0.555 for this one) and it takes about four times the work.
  *
  * Vectors from different models are not comparable, so an index records which
  * one built it and has to be rebuilt when this changes.
@@ -30,13 +29,13 @@ export interface EmbeddingModelSpec {
 
 export const EMBEDDING_MODELS: readonly EmbeddingModelSpec[] = [
   {
-    id: "Xenova/bge-base-en-v1.5",
-    label: "BGE Base EN v1.5",
+    id: "Xenova/bge-small-en-v1.5",
+    label: "BGE Small EN v1.5",
     description: "Runs entirely on this device.",
-    dim: 768,
+    dim: 384,
     pooling: "cls",
     queryPrefix: "Represent this sentence for searching relevant passages: ",
-    sizeMB: 110,
+    sizeMB: 33,
   },
 ];
 

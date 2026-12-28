@@ -6,16 +6,16 @@
  * index, which refused about 60% of the benchmark's answerable questions because
  * it was set from page titles, and people do not phrase questions like titles.
  *
- * The weights are a logistic fit on the benchmark's tuning questions plus
- * fifteen commercial ones per site that help centres rarely cover. Holding out
- * one site at a time, it told answerable from unanswerable with an AUC of 0.95.
+ * The weights are a logistic fit on the benchmark's tuning questions, 200 of
+ * them from real customers, plus fifteen commercial ones per site that help centres rarely cover. Holding out
+ * one site at a time, it told answerable from unanswerable with an AUC of 0.96.
  * Refit after changing the embedding model: `similarity` is on that model's scale.
  */
 
 import type { StoredChunk } from "@/domain/records.js";
 import { contentStems, stems } from "./terms.js";
 
-const WEIGHTS = { similarity: 39.77, coverage: 3.01, bias: -26.39 } as const;
+const WEIGHTS = { similarity: 49.79, coverage: 1.25, bias: -36.18 } as const;
 
 /**
  * For a question naming a code that is in the index. The passage holding it is

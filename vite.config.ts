@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react(), crx({ manifest })],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    // Otherwise Vite bundles its own copy of the 26 MB runtime beside public/ort.
+    conditions: ["onnxruntime-web-use-extern-wasm", "module", "browser", "development|production"],
   },
   build: {
     target: "esnext",
@@ -29,5 +31,5 @@ export default defineConfig({
     },
   },
   // transformers.js ships large wasm/model helpers; keep them external-friendly.
-  optimizeDeps: { exclude: ["@xenova/transformers"] },
+  optimizeDeps: { exclude: ["@huggingface/transformers"] },
 });

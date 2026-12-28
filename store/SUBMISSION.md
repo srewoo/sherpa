@@ -130,8 +130,8 @@ cannot be enumerated in advance.
 defaults to one request per second, backs off on 429/503, and stops after
 repeated failures. Point at `src/crawl/engine.ts` if asked.
 
-**The package is ~83 MB zipped.** That is the embedding model and the ONNX
-runtime. Check the figure `npm run build` prints rather than quoting this one.
+**The package is ~89 MB zipped.** That is the embedding model, in one version
+for graphics cards and one for the CPU, and the ONNX runtime. Check the figure `npm run build` prints rather than quoting this one.
 The trade is deliberate: bundling them is what lets
 the extension execute no remote code and send no data anywhere, which is the whole
 privacy claim. Say so plainly — it turns the size from a red flag into the reason
@@ -139,11 +139,6 @@ for the design.
 
 ## Unresolved before public distribution
 
-The PRD (§8.4) flags this and it is still open: **the legal position on crawling
-third-party help sites has not had a proper review.** Local-only storage,
-single-user scope and honouring robots.txt make it defensible, but "defensible"
-is not "cleared". Crawling first-party or internal documentation is unambiguous.
-
-If that review has not happened, consider publishing **unlisted** first, or
-limiting the initial audience to internal use, rather than making it publicly
-installable.
+[`LEGAL.md`](./LEGAL.md) sets out the legal risk of indexing third-party sites
+and what is still open. It is research, not legal advice: a lawyer has not
+looked at it.

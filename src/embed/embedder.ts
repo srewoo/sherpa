@@ -12,7 +12,8 @@
  * normalisation it relies on are exercised through vecmath.test.ts.
  */
 
-import { pipeline, env } from "@xenova/transformers";
+import { pipeline, env, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { log } from "@/lib/log.js";
 import { embedByLength } from "./batching.js";
 import { findModel, DEFAULT_EMBEDDING_MODEL_ID, type EmbeddingModelSpec } from "./models.js";
 
@@ -76,6 +77,37 @@ export interface AssetPaths {
   readonly ort: string;
 }
 
+const ORT = "ort-wasm-simd-threaded.asyncify";
+
+/**
+ * On the graphics card when there is one that can do 16-bit maths, otherwise on
+ * the CPU. A card that turns out not to work falls back rather than failing.
+ *
+ * The two files are the same model at different precision and give nearly the
+ * same vector (cosine 0.997), so an index built on one can be searched on the other.
+ */
+async function load(spec: EmbeddingModelSpec): Promise<FeatureExtractionPipeline> {
+  if (await hasUsableGpu()) {
+    try {
+      return await pipeline("feature-extraction", spec.id, { device: "webgpu", dtype: "fp16" });
+    } catch (error) {
+      log.warn("webgpu_unavailable", { error: String(error) });
+    }
+  }
+  return pipeline("feature-extraction", spec.id, { dtype: "q8" });
+}
+
+async function hasUsableGpu(): Promise<boolean> {
+  const gpu = (globalThis.navigator as { gpu?: GpuLike } | undefined)?.gpu;
+  const adapter = await gpu?.requestAdapter().catch(() => null);
+  return adapter?.features.has("shader-f16") ?? false;
+}
+
+/** The part of WebGPU used here; its types are not in TypeScript's DOM library. */
+interface GpuLike {
+  requestAdapter(): Promise<{ readonly features: ReadonlySet<string> } | null>;
+}
+
 export async function createEmbedder(
   spec: EmbeddingModelSpec,
   assets: AssetPaths = { models: assetUrl("models/"), ort: assetUrl("ort/") },
@@ -84,17 +116,20 @@ export async function createEmbedder(
   env.allowRemoteModels = false;
   env.allowLocalModels = true;
   env.localModelPath = assets.models;
-  // Same for the ONNX runtime itself — without this, transformers.js pulls its
-  // .wasm from jsdelivr, which MV3 blocks as remote code.
-  env.backends.onnx.wasm.wasmPaths = assets.ort;
-  // Threading needs SharedArrayBuffer + COOP/COEP, which extension pages don't
-  // have; single-threaded SIMD is the correct build here.
-  env.backends.onnx.wasm.numThreads = 1;
-  // The weights are already local, and Cache.put rejects chrome-extension://
-  // URLs, which logged an error on every load.
+  const wasm = env.backends.onnx.wasm;
+  if (wasm) {
+    // Same for the ONNX runtime itself: transformers.js would otherwise load it
+    // from jsdelivr, which MV3 blocks as remote code.
+    wasm.wasmPaths = { mjs: `${assets.ort}${ORT}.mjs`, wasm: `${assets.ort}${ORT}.wasm` };
+    // Threads need SharedArrayBuffer + COOP/COEP, which extension pages don't have.
+    wasm.numThreads = 1;
+  }
+  // Both caches copy local files: one refuses chrome-extension:// URLs, and the
+  // other turns the runtime into a blob: script, which the CSP blocks.
   env.useBrowserCache = false;
+  env.useWasmCache = false;
 
-  const extractor = await pipeline("feature-extraction", spec.id, { quantized: true });
+  const extractor = await load(spec);
 
   const run = async (texts: readonly string[]): Promise<Float32Array> => {
     const out = await extractor(texts as string[], { pooling: spec.pooling, normalize: true });

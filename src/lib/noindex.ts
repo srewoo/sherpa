@@ -42,7 +42,26 @@ export function metaSaysNoindex(html: string): boolean {
   return false;
 }
 
-/** Either signal opting the page out of the index. */
-export function isNoindex(html: string | null, robotsTag: string | undefined): boolean {
-  return headerSaysNoindex(robotsTag) || (html !== null && metaSaysNoindex(html));
+/**
+ * The W3C community protocol for refusing text and data mining: a
+ * `tdm-reservation: 1` header, or the same as a meta tag. Under EU copyright law
+ * a machine-readable refusal like this withdraws the mining exception.
+ */
+export function reservesMining(html: string | null, header: string | undefined): boolean {
+  if (header?.trim() === "1") return true;
+  const tags = html?.match(/<meta\b[^>]*\btdm-reservation\b[^>]*>/gi) ?? [];
+  return tags.some((tag) => /\bcontent\s*=\s*["']?1\b/i.test(tag));
+}
+
+/** Any signal that this page must not be indexed. */
+export function isNoindex(
+  html: string | null,
+  robotsTag: string | undefined,
+  tdmReservation?: string,
+): boolean {
+  return (
+    headerSaysNoindex(robotsTag) ||
+    (html !== null && metaSaysNoindex(html)) ||
+    reservesMining(html, tdmReservation)
+  );
 }

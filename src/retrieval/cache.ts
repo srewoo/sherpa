@@ -21,6 +21,8 @@ export interface CacheKeyParts {
   readonly indexId: string;
   readonly search: string;
   readonly focusUrl?: string;
+  /** The search was helped by a model's guess at the wording. */
+  readonly worded?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function cacheKey(parts: CacheKeyParts): string {
     parts.indexId,
     parts.search,
     parts.focusUrl ?? "",
+    parts.worded ? "w" : "",
   ].join(SEP);
 }
 

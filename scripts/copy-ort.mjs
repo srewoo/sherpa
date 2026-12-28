@@ -3,10 +3,8 @@
  * the extension (PRD 5.10.1 — zero egress) rather than being pulled from a CDN
  * at runtime, which MV3 forbids as remote code.
  *
- * Only the single-threaded builds are copied. Threading needs SharedArrayBuffer
- * with COOP/COEP headers, which extension pages don't get, so the embedder sets
- * numThreads = 1 and the threaded binaries could never load — they were 19 MB
- * of an already-large store package for nothing.
+ * One build covers both the graphics card and the CPU. It is compiled with
+ * threads but runs on one, since extension pages can't use SharedArrayBuffer.
  *
  * Runs from `npm run build` and `npm run dev`, so the binaries always match the
  * installed onnxruntime-web version rather than drifting.
@@ -20,8 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const from = join(root, "node_modules", "onnxruntime-web", "dist");
 const to = join(root, "public", "ort");
 
-/** SIMD where available, plain WASM as the fallback for older CPUs. */
-export const REQUIRED_ORT_FILES = ["ort-wasm-simd.wasm", "ort-wasm.wasm"];
+const REQUIRED_ORT_FILES = ["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"];
 
 const available = await readdir(from).catch(() => []);
 if (available.length === 0) {

@@ -338,3 +338,20 @@ describe("what leaves the device", () => {
     expect(await sentPrompt(fetchImpl.mock.calls)).not.toContain("sk-abcdefghij0123456789");
   });
 });
+
+describe("complete", () => {
+  it("returns the whole reply, masks personal data on the way out, and counts the cost", async () => {
+    let sent = "";
+    const onUsage = vi.fn();
+    const gen = new ByokGenerator(CFG, {
+      fetchImpl: (async (req: Request) => {
+        sent = await req.text();
+        return sse(chunk("two "), chunk("words"), "[DONE]");
+      }) as unknown as typeof fetch,
+      onUsage,
+    });
+    expect(await gen.complete("write to jane.doe@example.com")).toBe("two words");
+    expect(sent).not.toContain("jane.doe@example.com");
+    expect(onUsage).toHaveBeenCalledOnce();
+  });
+});

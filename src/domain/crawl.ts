@@ -13,6 +13,8 @@ export interface FetchResult {
   readonly lastmod: string | undefined;
   /** `X-Robots-Tag` header verbatim, when present (PRD 5.2.4). */
   readonly robotsTag?: string | undefined;
+  /** The `tdm-reservation` header: "1" refuses text and data mining. */
+  readonly tdmReservation?: string | undefined;
 }
 
 /** A blocked-on-auth signal surfaced to the UI (PRD 5.2.8). */

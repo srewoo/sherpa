@@ -85,6 +85,8 @@ export function CrawlSetup({
   const [preview, setPreview] = useState<CrawlPreview | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
+  /** The user has confirmed they may copy this site. Asked again for each site. */
+  const [permitted, setPermitted] = useState(false);
 
   // Re-crawling an existing index starts from its stored settings, so they can
   // be reviewed and edited rather than silently reused (PRD 5.6.4).
@@ -103,22 +105,13 @@ export function CrawlSetup({
 
   useEffect(() => {
     if (typeof chrome === "undefined" || !chrome.runtime?.id) return;
-    // Guess the root from the current tab, but only for a brand-new index —
-    // a re-crawl already has one. The progress listener is registered either
-    // way, so a rebuild still reports its progress here.
-    if (!recrawl) {
-      void chrome.tabs?.query({ active: true, currentWindow: true }).then((tabs) => {
-        const url = tabs[0]?.url;
-        if (url && /^https?:/.test(url)) setRoot(new URL(url).origin + "/");
-      });
-    }
     const listener = (msg: unknown): void => {
       const m = msg as { type?: string; progress?: CrawlProgress };
       if (m?.type === "crawl/progress" && m.progress) setProgress(m.progress);
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [recrawl]);
+  }, []);
 
   const buildConfig = (): CrawlConfig | null => {
     try {
@@ -245,11 +238,12 @@ export function CrawlSetup({
               onChange={(e) => {
                 setRoot(e.target.value);
                 setPreview(null);
+                setPermitted(false);
               }}
               placeholder="https://docs.example.com/"
             />
             <span className="help">
-              Detected from your current tab. Sherpa stays within this path.
+              Sherpa stays within this path.
             </span>
           </div>
 
@@ -344,6 +338,23 @@ export function CrawlSetup({
             </div>
           )}
 
+          {preview && !recrawl && (
+            <label className="row gap-3" style={{ alignItems: "flex-start", cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={permitted}
+                onChange={(e) => setPermitted(e.target.checked)}
+              />
+              <span className="grow">
+                <strong style={{ fontSize: 13.5 }}>I'm allowed to copy this site for my own use</strong>
+                <span className="help" style={{ display: "block", marginTop: 2 }}>
+                  For example, it's my company's documentation, or its terms allow it. Some sites
+                  forbid automated copying even for their own customers.
+                </span>
+              </span>
+            </label>
+          )}
+
           <div className="row-between">
             <div className="row gap-2">
               <button
@@ -359,7 +370,7 @@ export function CrawlSetup({
                   className="btn btn-primary"
                   type="button"
                   onClick={() => void start()}
-                  disabled={Boolean(running) || !preview.fits}
+                  disabled={Boolean(running) || !preview.fits || !(permitted || recrawl)}
                 >
                   {recrawl ? "Rebuild index" : "Start crawl"}
                 </button>

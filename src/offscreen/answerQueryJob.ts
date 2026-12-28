@@ -12,6 +12,7 @@ import { retrieve } from "@/retrieval/retrieve.js";
 import { answerQuery } from "@/generator/answerService.js";
 import { selectGenerator } from "@/generator/select.js";
 import { ExtractiveGenerator } from "@/generator/extractive.js";
+import { documentationWording } from "@/retrieval/wording.js";
 import { resolveFollowUp } from "@/retrieval/followUp.js";
 import { resultCache, cacheKey } from "@/retrieval/cache.js";
 import { loadSettings, type Settings } from "@/settings/settings.js";
@@ -126,7 +127,7 @@ export async function runQuery(job: QueryJob): Promise<void> {
    * Index metadata is read before the embedder, not after.
    *
    * It used to be loaded well past the point where the
-   * 110 MB of ONNX weights had already been pulled in. The answer cache needs
+   * up to 66 MB of ONNX weights had already been pulled in. The answer cache needs
    * `lastIndexedAt` to build its key, and a cache hit
    * that has loaded the embedder first has saved a model call and nothing else
    * — on the extractive tier, where there is no model call, it would have saved
@@ -212,12 +213,16 @@ export async function runQuery(job: QueryJob): Promise<void> {
 
   const embedder = await getEmbedder();
 
+  // A picked page needs no searching for, so no help with the wording either.
+  const complete = focusUrl ? undefined : generator.complete?.bind(generator);
+
   // A pick names a page, so there is no reference left to resolve.
   const search = focusUrl ? asked : resolveFollowUp(query, recentQuestions);
   const key = cacheKey({
     indexId,
     search,
     ...(focusUrl ? { focusUrl } : {}),
+    worded: complete !== undefined,
   });
 
   const deps = {
@@ -226,11 +231,14 @@ export async function runQuery(job: QueryJob): Promise<void> {
     retrieve: async (_q: string) => {
       const cached = resultCache.get(key);
       if (cached) return cached;
+      const wording =
+        complete && meta ? await documentationWording(search, meta.host, complete) : undefined;
       const result = await retrieve(
         {
           db,
           indexId,
           embedder,
+          ...(wording ? { wording } : {}),
           ...(focusUrl ? { focusUrl } : {}),
         },
         search,

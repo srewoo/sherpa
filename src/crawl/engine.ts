@@ -170,7 +170,7 @@ export async function runCrawl(deps: CrawlDeps): Promise<CrawlOutcome> {
     if (res.status >= 200 && res.status < 300 && res.html !== null) {
       // `noindex` keeps a page out of the index but not out of the crawl — its
       // links still lead to indexable pages (PRD 5.2.4).
-      if (isNoindex(res.html, res.robotsTag)) {
+      if (isNoindex(res.html, res.robotsTag, res.tdmReservation)) {
         await frontier.mark(db, indexId, url, "skipped");
         failures.record(false);
         await harvest(res, depth);

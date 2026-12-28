@@ -32,6 +32,17 @@ describe("robots meta", () => {
   });
 });
 
+describe("a refusal of text and data mining", () => {
+  it("is read from the header or a meta tag", () => {
+    expect(isNoindex("<p></p>", undefined, "1")).toBe(true);
+    expect(isNoindex('<meta name="tdm-reservation" content="1">', undefined)).toBe(true);
+  });
+
+  it("is not assumed when the site says it reserves nothing", () => {
+    expect(isNoindex('<meta name="tdm-reservation" content="0">', undefined, "0")).toBe(false);
+  });
+});
+
 describe("isNoindex", () => {
   it("takes either signal", () => {
     expect(isNoindex("<html></html>", "noindex")).toBe(true);

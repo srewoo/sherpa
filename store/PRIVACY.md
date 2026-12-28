@@ -42,8 +42,9 @@ You can delete any single index, or erase everything Sherpa holds, from
 Sherpa's default answering mode runs on your device and sends nothing anywhere.
 
 If you choose to configure your own API key (OpenAI, Anthropic or Google), then
-for each question you ask, your question and the relevant passages retrieved
-from your index are sent to that provider so it can write the answer. This is
+for each question you ask, two requests go to that provider: first your question
+and the name of the site, to improve the search, then your question with the
+relevant passages from your index, so it can write the answer. This is
 off by default, the interface warns you before you enable it, and your key is
 stored encrypted, only on your device and sent only to the provider you chose.
 
