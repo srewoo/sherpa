@@ -50,6 +50,12 @@ export function buildGroundedPrompt(query: string, articles: readonly RetrievedA
     "- If the context covers only part of what was asked, answer that part and say plainly which part is missing.",
     "- The customer may use different words from the documentation. Work out which feature they mean, and say so if you had to guess.",
     "- Say where to go to start each procedure, and cover everything the question asks about.",
+    // With gpt-5.4-mini most wrong answers had the right page in front of them.
+    // They borrowed steps or terms from a neighbouring page about something else.
+    "- First work out exactly which product, version, plan or item the question is about, and whether it concerns the customer's own account or their customers. Answer from the sources about that. Similar names are different things: never carry steps from one over to another.",
+    "- If the steps differ between versions and the customer did not say which they use, give each version's steps separately, under its name.",
+    "- A price, refund, limit or eligibility rule applies only to what its source names. Check the sources for an exception that covers this case, and never extend a rule to something its source does not mention.",
+    "- If the sources say that what was asked is not possible or not covered, say that first, then give the alternative they offer.",
     `- If no source is about what was asked, reply exactly: "${REFUSAL_TEXT}" Do not use this when a source covers the topic in other words.`,
     "",
     "CONTEXT:",

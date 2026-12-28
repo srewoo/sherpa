@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ByokProvider } from "@/domain/generator.js";
 import type { AnswerSettings } from "@/generator/select.js";
 import { loadSettings, saveSettings } from "@/settings/settings.js";
+import { prepareSealing } from "@/settings/secret.js";
+import { log } from "@/lib/log.js";
 import { hasProviderPermission, requestProviderPermission } from "@/permissions/host.js";
 import { DEFAULT_FLOORS } from "@/retrieval/confidence.js";
 import { storageEstimate, requestPersistent, type StorageEstimate } from "@/storage/quota.js";
@@ -42,6 +44,8 @@ export function Settings(): JSX.Element {
   const answerRef = useRef<AnswerSettings>({ mode: "auto" });
   const answerWrite = useRef<Promise<void>>(Promise.resolve());
   const answerRevision = useRef(0);
+  const unsavedAnswers = useRef(0);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     void loadSettings().then((s) => {
@@ -55,6 +59,16 @@ export function Settings(): JSX.Element {
     });
     void storageEstimate().then(setEstimate);
     void navigator.storage?.persisted?.().then(setPersisted);
+    prepareSealing().catch((error: unknown) => log.warn("sealing_not_ready", { error: String(error) }));
+  }, []);
+
+  /** Leaving mid-save would drop a pasted key without a word, so Chrome asks first. */
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent): void => {
+      if (unsavedAnswers.current > 0) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
   /**
@@ -129,9 +143,10 @@ export function Settings(): JSX.Element {
     if (merged.model) setModel(merged.model);
     if (merged.apiKey !== undefined) setApiKey(merged.apiKey);
 
+    unsavedAnswers.current += 1;
     answerWrite.current = answerWrite.current
-      .catch(() => {})
       .then(() => saveSettings({ answer: merged }))
+      .finally(() => (unsavedAnswers.current -= 1))
       .then(async () => {
         // Read back only the newest write. Reading each overlapping write was
         // itself a stale state update that could switch the form back to Nano.
@@ -143,6 +158,11 @@ export function Settings(): JSX.Element {
         if (stored.answer.provider) setProvider(stored.answer.provider);
         if (stored.answer.model) setModel(stored.answer.model);
         if (stored.answer.apiKey !== undefined) setApiKey(stored.answer.apiKey);
+        setSaveFailed(false);
+      })
+      .catch((error: unknown) => {
+        log.warn("answer_settings_not_saved", { error: String(error) });
+        setSaveFailed(true);
       });
   };
 
@@ -227,6 +247,11 @@ export function Settings(): JSX.Element {
                   style={{ borderRadius: 0 }}
                   onChange={(e) => { setApiKey(e.target.value); saveAnswer({ apiKey: e.target.value }); }} />
               </span>
+              {saveFailed && (
+                <span className="notice notice-amber" role="alert" style={{ display: "block", marginTop: 8 }}>
+                  Your last change wasn&apos;t saved. Paste the key again to retry.
+                </span>
+              )}
               {mode === "byok" && providerAllowed === false && (
                 <span className="notice notice-amber" style={{ display: "block", marginTop: 8 }}>
                   Sherpa needs permission to call {provider}&apos;s API. Without it the request is

@@ -115,6 +115,8 @@ describe("isRefusal", () => {
   it("matches the sentinel in its usual forms", () => {
     expect(isRefusal("I don't have that in this index.")).toBe(true);
     expect(isRefusal("  I don't have that in this index  ")).toBe(true);
+    // How OpenAI's models type it.
+    expect(isRefusal("I don\u2019t have that in this index.")).toBe(true);
   });
 
   it("ignores empty and substantive answers", () => {

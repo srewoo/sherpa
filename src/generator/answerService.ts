@@ -310,7 +310,7 @@ export async function* answerQuery(
 
 /** Did the model decline to answer? Matches the sentinel the prompt asks for. */
 export function isRefusal(answer: string): boolean {
-  const text = answer.trim().replace(/\s+/g, " ").toLowerCase();
+  const text = answer.trim().replace(/\s+/g, " ").replace(/\u2019/g, "'").toLowerCase();
   if (text === "") return false;
   const sentinel = REFUSAL_TEXT.toLowerCase().replace(/[.]$/, "");
   // A refusal is the whole reply, not a caveat inside a longer answer.

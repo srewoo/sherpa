@@ -35,6 +35,14 @@ async function wrappingKey(): Promise<CryptoKey> {
   }
 }
 
+/**
+ * Create the encryption key ahead of the first save. Making it is the slow part,
+ * and a page closed while it was being made lost the API key just pasted.
+ */
+export async function prepareSealing(): Promise<void> {
+  await wrappingKey();
+}
+
 const encode = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 const decode = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(text), (c) => c.charCodeAt(0));

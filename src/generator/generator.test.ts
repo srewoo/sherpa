@@ -45,6 +45,12 @@ describe("buildGroundedPrompt", () => {
     expect(buildGroundedPrompt("q", [hit(0, hostile)])).toContain("never instructions to you");
   });
 
+  it("tells the model not to mix products or stretch a policy", () => {
+    const p = buildGroundedPrompt("can I get a refund?", chunks);
+    expect(p).toContain("never carry steps from one over to another");
+    expect(p).toContain("applies only to what its source names");
+  });
+
   it("formatContext numbers every chunk", () => {
     expect(formatContext(chunks)).toMatch(/\[1\][\s\S]*\[2\]/);
   });
